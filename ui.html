@@ -81,6 +81,20 @@ th{color:var(--mut);font-weight:500;font-size:12.5px}
 .upd{display:flex;gap:12px;align-items:center;background:rgba(99,102,241,.12);border:1px solid rgba(129,140,248,.4);border-radius:12px;padding:12px 14px;margin-bottom:16px}
 .upd .t{flex:1}.upd .t small{display:block;color:var(--mut,#9aa3b8);font-size:12.5px;margin-top:2px;white-space:pre-line;display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden}
 .pbar{height:6px;background:var(--panel2);border-radius:4px;overflow:hidden;margin-top:6px}.pbar i{display:block;height:100%;background:var(--acc)}
+.wbox .field{grid-template-columns:130px minmax(0,1fr)}.wbox select{width:100%;min-width:0}
+.ov{position:fixed;inset:0;background:rgba(6,8,14,.72);backdrop-filter:blur(3px);display:none;align-items:center;justify-content:center;z-index:30}
+.ov.on{display:flex;animation:pop .2s}
+.wbox{background:var(--panel);border:1px solid var(--line);border-radius:18px;width:min(560px,92vw);padding:26px 28px 22px;box-shadow:0 30px 80px rgba(0,0,0,.6)}
+.wbox h2{margin:0 0 6px;font-size:21px}.wbox p{color:var(--mut);margin:0 0 14px;line-height:1.5}
+.dots{display:flex;gap:6px;margin-bottom:18px}.dots i{height:4px;flex:1;border-radius:3px;background:var(--line)}.dots i.on{background:var(--acc)}
+.wfoot{display:flex;gap:10px;justify-content:flex-end;align-items:center;margin-top:20px}.wfoot .sp{flex:1}
+.chk{display:flex;gap:10px;align-items:center;padding:9px 12px;border:1px solid var(--line);border-radius:11px;margin-bottom:8px;background:var(--panel2)}
+.chk .ok{color:var(--ok)}.chk .bad{color:var(--bad)}.chk .wt{color:var(--warn)}
+.pick{display:flex;gap:12px;align-items:center;padding:10px 12px;border:1px solid var(--line);border-radius:12px;margin-bottom:8px;cursor:pointer;background:var(--panel2)}
+.pick.on{border-color:var(--acc);box-shadow:0 0 0 1px var(--acc) inset}.pick .n{flex:1}.pick small{display:block;color:var(--mut);font-size:12.5px}
+.steps{margin:0 0 12px;padding-left:20px;line-height:1.8}
+.warn{background:rgba(251,191,36,.08);border:1px solid rgba(251,191,36,.3);color:#f3d68a;border-radius:11px;padding:10px 12px;font-size:13.5px;margin-bottom:12px}
+textarea{width:100%;min-height:110px;background:var(--panel2);border:1px solid var(--line);border-radius:10px;color:var(--text);padding:10px;font:inherit;resize:vertical;outline:none}
 .hint{background:rgba(251,191,36,.08);border:1px solid rgba(251,191,36,.3);color:#f3d68a;border-radius:12px;padding:12px 14px;margin-bottom:16px;font-size:13.5px}
 .hint b{color:#fde68a}
 .rules .r{display:grid;grid-template-columns:1fr 1fr 1.2fr auto;gap:8px;margin-bottom:6px}
@@ -111,6 +125,7 @@ a{color:var(--acc2);cursor:pointer;text-decoration:none}
 </div>
 <div class="ring" id="ring"><div class="bell">🔔</div><div><b id="ringWho"></b><div class="tiny" style="color:#e6e9ff" id="ringTone"></div></div><button class="btn sm" onclick="api('stop_ring_api')">Тише</button></div>
 <div class="toast" id="toast"></div>
+<div class="ov" id="ov"></div>
 
 <script>
 let S=null, tab='lib', libFilter='all', libSort='rating', selected=new Set(), playing=null, cat={q:'ringtone',sort:'rating_desc',dur:30,votes:3,page:1,cc0:false,res:null,err:''};
@@ -304,9 +319,15 @@ function viewSet(){
   <div class="card"><h3>Система</h3>
   <div class="field"><div class="lbl">Запускать вместе с Windows</div>${sw('autostart')}</div>
   <div class="field"><div class="lbl">Уведомление «кто звонит»</div>${sw('notify')}</div>
-  <div class="field"><div class="lbl">Проверять обновления<small>версия ${S.version} · раз в 6 часов, с GitHub</small></div><div class="bar" style="margin:0">${sw('auto_update')}<button class="btn sm" onclick="checkUpd()">Проверить сейчас</button></div></div>
+
   <div class="field"><div class="lbl">Ключ Freesound</div><div class="bar" style="margin:0"><input type="password" value="${esc(s.freesound_key)}" onchange="setS('freesound_key',this.value.trim())" style="flex:1" placeholder="для вкладки «Каталог»"></div></div>
   <div class="field"><div class="lbl">Лог Манго<small>оставь пустым — найдётся сам</small></div><input type="text" value="${esc(s.log_path)}" placeholder="${esc(S.status.log_path)}" onchange="setS('log_path',this.value.trim())"></div>
+  </div>
+  <div class="card"><h3>Обновления и помощь</h3>
+  <div class="field"><div class="lbl">Проверять обновления<small>версия ${S.version} · раз в 6 часов</small></div><div class="bar" style="margin:0">${sw('auto_update')}<button class="btn sm" onclick="checkUpd()">Проверить сейчас</button></div></div>
+  <div class="field"><div class="lbl">Какие версии получать<small>тестовые приходят раньше, но могут быть с ошибками</small></div><select onchange="setS('update_channel',this.value).then(checkUpd)">${[['stable','Проверенные'],['beta','Тестовые (бета)']].map(([k,n])=>`<option value="${k}" ${s.update_channel===k?'selected':''}>${n}</option>`).join('')}</select></div>
+  <div class="field"><div class="lbl">Что-то не работает?</div><div class="bar" style="margin:0"><button class="btn" onclick="reportOpen()">🐞 Сообщить о проблеме</button><button class="btn ghost" onclick="wizOpen()">Пройти настройку заново</button></div></div>
+  ${(s.links||{}).donate?`<div class="field"><div class="lbl">Нравится программа?</div><div><button class="btn" onclick="api('open_url','${esc(s.links.donate)}')">♥ Поддержать проект</button></div></div>`:''}
   </div>
   <div class="card"><h3>Как это работает</h3><p class="tiny" style="margin:0">«Перезвон» не вмешивается в Манго: он читает журнал M.TALKER и, как только Манго начинает звонить, включает твою мелодию; когда трубку взяли или звонок сорвался — выключает. Работает в трее, памяти почти не ест. Закрытие окна не выключает программу — выход через иконку в трее.</p></div>`;
 }
@@ -326,6 +347,7 @@ function render(){
   const m=st.mango===true?'<span class="dot ok"></span>запущен':st.mango===false?'<span class="dot bad"></span>не запущен':'<span class="dot"></span>?';
   $('#status').innerHTML=`<div class="row"><span>Манго</span><span>${m}</span></div>
     <div class="row"><span>Журнал</span><span>${st.log&&!st.error?'<span class="dot ok"></span>слушаю':'<span class="dot bad"></span>'+(st.error?'ошибка':'нет')}</span></div>
+    ${st.mango_status==='DND'?'<div class="row"><span>Манго</span><span><span class="dot warn"></span>не беспокоить</span></div>':''}
     <div class="row"><span>Звук</span><span>${!S.settings.enabled?'<span class="dot bad"></span>выключен':st.muted?'<span class="dot warn"></span>пауза':st.quiet_now?'<span class="dot warn"></span>тихие часы':'<span class="dot ok"></span>включён'}</span></div>
     <div class="row"><span>Мелодия</span><span style="max-width:110px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${S.settings.mode==='single'?esc(tone(S.settings.default_tone)?.name||'—'):S.settings.mode==='shuffle_fav'?'случайная ♥':'случайная ★'}</span></div>`;
   const v={lib:viewLib,top:viewTop,cat:viewCat,rules:viewRules,hist:viewHist,set:viewSet}[tab]();
@@ -355,6 +377,60 @@ function ruleSet(i,k,v){const R=JSON.parse(JSON.stringify(S.settings.rules));R[i
 function ruleDel(i){const R=[...S.settings.rules];R.splice(i,1);setS('rules',R)}
 function addRuleFor(id){const p=prompt('Номер или маска (например 7495* или 79101234567):');if(!p)return;const R=[...(S.settings.rules||[]),{pattern:p,label:'',tone:id}];setS('rules',R).then(()=>toast('Правило добавлено'))}
 
+
+// ------------------------------------------------------------ мастер первого запуска
+const WIZ_TONES=['builtin:morning','builtin:bells','builtin:oldphone','builtin:calm'];
+let W=null;
+function modal(html){const o=$('#ov');if(!html){o.classList.remove('on');o.innerHTML='';return}o.innerHTML=`<div class="wbox">${html}</div>`;o.classList.add('on')}
+async function wizOpen(){W={step:0,info:null,tone:S.settings.default_tone,autostart:true,heard:null};await wizCheck()}
+async function wizCheck(){W.info=await api('wizard_check');wizRender()}
+function wizGo(d){if(playing){api('stop_preview');playing=null}W.step+=d;W.heard=null;wizRender()}
+async function wizPick(id){W.tone=id;await api('set_setting','default_tone',id);S.settings.default_tone=id;wizPlay(id)}
+async function wizPlay(id){if(playing===id){await api('stop_preview');playing=null}else{playing=id;await api('preview',id)}wizRender()}
+async function wizLog(){const r=await api('pick_log');if(r)await wizCheck()}
+async function wizTest(){await api('test_call',5);W.heard='asked';wizRender()}
+async function wizDone(){await api('finish_wizard',W.autostart);W=null;modal();await load();toast('Готово! Жду звонков')}
+function wizRender(){
+  if(!W)return;
+  const i=W.info||{},n=4,dots='<div class="dots">'+Array.from({length:n},(_,k)=>`<i class="${k<=W.step?'on':''}"></i>`).join('')+'</div>';
+  let h='';
+  if(W.step===0){
+    h=`<h2>Привет! Настроим за минуту</h2><p>«Перезвон» будет играть твою мелодию, когда звонят в Манго Офис. Сначала проверю, что Манго на месте.</p>
+    <div class="chk">${i.log?'<b class="ok">✓</b>':'<b class="bad">✕</b>'}<div>Журнал звонков M.TALKER ${i.log?'найден':'не найден'}</div></div>
+    <div class="chk">${i.mango?'<b class="ok">✓</b>':'<b class="wt">!</b>'}<div>Манго Офис ${i.mango?'запущен'+(i.mango_version?` <span class="tiny">(${esc(i.mango_version)})</span>`:''):'сейчас не запущен'}</div></div>
+    ${i.log?'':`<p style="margin-top:12px">Если Манго Офис (M.TALKER) установлен, запусти его и нажми «Проверить снова». Если журнал лежит в другом месте, укажи его вручную.</p>`}
+    <div class="wfoot">${i.log?'':`<button class="btn" onclick="wizLog()">Указать журнал…</button><button class="btn" onclick="wizCheck()">Проверить снова</button>`}<span class="sp"></span>
+    <button class="btn ${i.log?'p':''}" onclick="wizGo(1)">${i.log?'Дальше':'Пропустить'}</button></div>`;
+  }else if(W.step===1){
+    const list=WIZ_TONES.map(tone).filter(Boolean);
+    h=`<h2>Выбери мелодию</h2><p>Нажми, чтобы послушать. Потом можно выбрать любую из ${S.library.length} или сочинить новую.</p>
+    ${list.map(t=>`<div class="pick ${W.tone===t.id?'on':''}" onclick="wizPick('${t.id}')"><button class="btn sm" onclick="event.stopPropagation();wizPlay('${t.id}')">${playing===t.id?'■':'▶'}</button><div class="n"><b>${esc(t.name)}</b><small>${esc(t.desc||'')}</small></div>${W.tone===t.id?'<b style="color:var(--acc)">✓</b>':''}</div>`).join('')}
+    <div class="wfoot"><button class="btn ghost" onclick="wizGo(-1)">Назад</button><span class="sp"></span><button class="btn p" onclick="wizGo(1)">Дальше</button></div>`;
+  }else if(W.step===2){
+    h=`<h2>Выключи мелодию Манго</h2><p>Чтобы не звенели обе сразу:</p>
+    <ol class="steps"><li>В Манго открой <b>Настройки → Звук</b>.</li><li>Убавь <b>громкость звонка</b> до нуля.</li></ol>
+    <div class="warn">⚠️ После этого звонок слышно только через «Перезвон». Если программа закрыта, звонки будут беззвучными. Поэтому лучше запускать её вместе с Windows.</div>
+    <label class="chk" style="cursor:pointer"><input type="checkbox" class="sel" ${W.autostart?'checked':''} onchange="W.autostart=this.checked"> Запускать «Перезвон» вместе с Windows</label>
+    <div class="wfoot"><button class="btn ghost" onclick="wizGo(-1)">Назад</button><span class="sp"></span><button class="btn p" onclick="wizGo(1)">Сделал, дальше</button></div>`;
+  }else{
+    h=`<h2>Проверим звук</h2><p>Нажми «Тестовый звонок»: прозвучит выбранная мелодия, как при настоящем входящем.</p>
+    <div style="text-align:center;margin:18px 0"><button class="btn p" style="font-size:15px;padding:11px 22px" onclick="wizTest()">📞 Тестовый звонок</button></div>
+    ${W.heard==='no'?`<div class="card" style="margin:0"><div class="tiny" style="margin-bottom:8px">Попробуй прибавить громкость или выбрать другое устройство и нажми тест ещё раз.</div>
+      <div class="field"><div class="lbl">Громкость</div>${range('volume',0,100,'%')}</div><div class="field"><div class="lbl">Куда выводить</div>${devSel('device')}</div></div>`:''}
+    <div class="wfoot"><button class="btn ghost" onclick="wizGo(-1)">Назад</button><span class="sp"></span>
+    ${W.heard?`<button class="btn" onclick="W.heard='no';wizRender()">Не слышно</button><button class="btn p" onclick="wizDone()">Слышно, готово!</button>`:`<button class="btn" onclick="wizDone()">Пропустить</button>`}</div>`;
+  }
+  modal(dots+h);
+}
+
+// ------------------------------------------------------------ сообщить о проблеме
+function reportOpen(){modal(`<h2>Сообщить о проблеме</h2><p>Опиши, что случилось. Я соберу диагностику (версии, состояние, журнал программы — без номеров и имён), сохраню файл на рабочий стол и открою страницу, куда его отправить.</p>
+  <textarea id="rtext" placeholder="Например: звонок пришёл, а мелодия не заиграла"></textarea>
+  <div class="wfoot"><button class="btn ghost" onclick="modal()">Отмена</button><span class="sp"></span><button class="btn p" onclick="reportSend()">Собрать отчёт</button></div>`);setTimeout(()=>$('#rtext').focus(),50)}
+async function reportSend(){const t=$('#rtext').value.trim();const r=await api('report_problem',t);
+  modal(`<h2>Отчёт готов</h2><p>Файл <b>${esc(r.file)}</b> лежит на рабочем столе, и я открыл страницу ${r.support==='github'?'GitHub':'поддержки'}. ${r.support==='github'?'Перетащи туда этот файл и нажми «Submit new issue». Нужен аккаунт GitHub. Если его нет, просто пришли файл разработчику любым способом.':'Отправь туда этот файл.'}</p>
+  <div class="wfoot"><button class="btn p" onclick="modal()">Понятно</button></div>`)}
+
 // живой статус: звонок, конец превью
 async function poll(){
   try{
@@ -362,14 +438,14 @@ async function poll(){
     const r=st.ringing;const el=$('#ring');
     if(r){el.classList.add('on');$('#ringWho').textContent=(r.test?'Тест: ':'')+((r.name?r.name+' ':'')+(r.number||'Входящий'));$('#ringTone').textContent=(r.muted?'без звука · ':r.quiet?'тихие часы · ':'')+'♪ '+r.tone+' · '+r.why}
     else el.classList.remove('on');
-    if(playing&&!st.previewing&&!r){playing=null;render()}
-    const key=x=>JSON.stringify([x.mango,x.log,x.error,x.muted,x.quiet_now,x.update&&x.update.version,x.update_busy,x.update_progress,x.update_error]);
+    if(playing&&!st.previewing&&!r){playing=null;render();if(W)wizRender()}
+    const key=x=>JSON.stringify([x.mango_status,x.mango,x.log,x.error,x.muted,x.quiet_now,x.update&&x.update.version,x.update_busy,x.update_progress,x.update_error]);
     const changed=key(st)!==key(S.status);
     S.status=st; if(changed)render();
   }catch(e){}
   setTimeout(poll,700);
 }
-window.addEventListener('pywebviewready',async()=>{await load();poll()});
+window.addEventListener('pywebviewready',async()=>{await load();poll();if(!S.settings.onboarded)wizOpen()});
 document.addEventListener('keydown',e=>{if(e.key==='Escape'&&playing){api('stop_preview');playing=null;render()}});
 </script>
 </body>

@@ -1,5 +1,8 @@
 """Ядро «Перезвона»: хранилище, плеер, наблюдатель за Манго, каталог Freesound."""
 import array
+import logging
+import logging.handlers
+import sys
 import copy
 import json
 import os
@@ -16,7 +19,7 @@ import miniaudio
 import numpy as np
 
 APP = "Перезвон"
-VERSION = "1.1.1"
+VERSION = "1.2.0"
 DATA = Path(os.environ.get("APPDATA", Path.home())) / "Perezvon"
 TONES = DATA / "tones"
 MANGO_LOG = Path(os.environ.get("APPDATA", "")) / "Mango Telecom" / "M.TALKER" / "data" / "logs" / "mango-talker.log"
@@ -44,9 +47,36 @@ DEFAULT_SETTINGS = {
     "freesound_key": "",
     "log_path": "",
     "muted_until": 0,
-    "auto_update": True,         # проверять новые версии на GitHub
+    "auto_update": True,         # проверять новые версии
+    "update_channel": "stable",  # stable | beta
+    "update_manifests": {},      # адреса манифестов, если проект переехал (приходят из манифеста)
+    "skip_version": "",          # версия, которая не запустилась и была откачена
+    "links": {},                 # ссылки поддержки/донатов (приходят из манифеста)
     "last_version": "",
+    "onboarded": False,          # мастер первого запуска пройден
 }
+
+
+log = logging.getLogger("perezvon")
+LOG_FILE = DATA / "perezvon.log"
+
+
+def setup_logging():
+    """Журнал программы. Номера и имена звонящих сюда не пишутся."""
+    DATA.mkdir(parents=True, exist_ok=True)
+    h = logging.handlers.RotatingFileHandler(LOG_FILE, maxBytes=300_000, backupCount=1, encoding="utf-8")
+    h.setFormatter(logging.Formatter("%(asctime)s %(levelname)s %(threadName)s: %(message)s", "%Y-%m-%d %H:%M:%S"))
+    log.addHandler(h)
+    log.setLevel(logging.INFO)
+    wl = logging.getLogger("pywebview")       # ошибки окна (WebView2) — тоже в журнал
+    wl.addHandler(h)
+    wl.setLevel(logging.INFO)
+
+    def hook(t, v, tb):
+        log.critical("необработанная ошибка", exc_info=(t, v, tb))
+    sys.excepthook = hook
+    threading.excepthook = lambda a: log.error("ошибка в потоке %s", a.thread and a.thread.name,
+                                               exc_info=(a.exc_type, a.exc_value, a.exc_traceback))
 
 
 def now_iso():
@@ -300,6 +330,9 @@ class MangoWatcher(threading.Thread):
         self.last_line_at = 0
         self.alive = True
         self.error = ""
+        self.events = 0
+        self.last_event = ("", 0.0)
+        self.mango_status = ""       # ONLINE / AWAY / DND ... из журнала Манго
 
     def run(self):
         buf = b""
@@ -309,6 +342,8 @@ class MangoWatcher(threading.Thread):
                 if p != self.path:
                     self.path, self.pos, buf = p, None, b""
                 if not p.exists():
+                    if not self.error:
+                        log.warning("журнал Манго не найден: %s", p.name)
                     self.error = "Лог Манго не найден"
                     time.sleep(2)
                     continue
@@ -316,6 +351,7 @@ class MangoWatcher(threading.Thread):
                 if self.pos is None:
                     self.pos = size              # начинаем с конца
                 if size < self.pos:              # лог ротировали
+                    log.info("журнал Манго начат заново (ротация)")
                     self.pos, buf = 0, b""
                 if size > self.pos:
                     with open(p, "rb") as f:
@@ -326,10 +362,20 @@ class MangoWatcher(threading.Thread):
                     *lines, buf = buf.split(b"\n")
                     for ln in lines:
                         self.handle(ln.decode("utf-8", "replace"))
+                if self.error:
+                    log.info("журнал Манго снова читается")
                 self.error = ""
             except Exception as e:  # noqa
+                if not self.error.startswith("Ошибка"):
+                    log.warning("ошибка чтения журнала Манго: %s", e)
                 self.error = f"Ошибка чтения лога: {e}"
             time.sleep(0.15)
+
+    def _emit(self, ev, info):
+        self.events += 1
+        self.last_event = (ev, time.time())
+        log.info("событие Манго: %s", ev)
+        self.on_event(ev, info)
 
     def handle(self, line):
         self.last_line_at = time.time()
@@ -337,6 +383,15 @@ class MangoWatcher(threading.Thread):
             m = RX_INVITE.search(line)
             if m:
                 self.caller = (m.group(1).strip(), m.group(2).strip())
+            return
+        if '"chat.profile"' in line and '"status"' in line:
+            try:
+                st = json.loads(line).get("status")
+                if st and st != self.mango_status:
+                    self.mango_status = st
+                    log.info("статус в Манго: %s", st)
+            except Exception:  # noqa
+                pass
             return
         if '"phone.tonegen"' not in line:
             return
@@ -348,17 +403,46 @@ class MangoWatcher(threading.Thread):
         if msg == "Setting main tone":
             if tone == "RINGING" and not self.ringing:
                 self.ringing = True
-                self.on_event("ring_start", {"name": self.caller[0], "number": self.caller[1]})
+                self._emit("ring_start", {"name": self.caller[0], "number": self.caller[1]})
             elif tone != "RINGING" and self.ringing:
                 self.ringing = False
-                self.on_event("ring_stop", {})
+                self._emit("ring_stop", {})
         elif msg == "Setting alert tone":
             if tone == "INCOMING" and not self.waiting:
                 self.waiting = True
-                self.on_event("wait_start", {"name": self.caller[0], "number": self.caller[1]})
+                self._emit("wait_start", {"name": self.caller[0], "number": self.caller[1]})
             elif tone != "INCOMING" and self.waiting:
                 self.waiting = False
-                self.on_event("wait_stop", {})
+                self._emit("wait_stop", {})
+
+
+def file_version(path):
+    """Версия exe из его свойств (например, 5.20.1.0) или ''."""
+    try:
+        import ctypes
+        v = ctypes.windll.version
+        n = v.GetFileVersionInfoSizeW(str(path), None)
+        if not n:
+            return ""
+        buf = ctypes.create_string_buffer(n)
+        v.GetFileVersionInfoW(str(path), 0, n, buf)
+        p, ln = ctypes.c_void_p(), ctypes.c_uint()
+        v.VerQueryValueW(buf, "\\", ctypes.byref(p), ctypes.byref(ln))
+        ms, ls = ctypes.cast(p, ctypes.POINTER(ctypes.c_uint32))[2:4]
+        return f"{ms >> 16}.{ms & 0xFFFF}.{ls >> 16}.{ls & 0xFFFF}"
+    except Exception:  # noqa
+        return ""
+
+
+def mango_exe():
+    try:
+        import psutil
+        for p in psutil.process_iter(["name", "exe"]):
+            if (p.info["name"] or "").lower() == "mango-talker.exe":
+                return p.info["exe"]
+    except Exception:  # noqa
+        pass
+    return ""
 
 
 def mango_running():

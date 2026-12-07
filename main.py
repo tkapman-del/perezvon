@@ -143,7 +143,7 @@ class App:
                 if not self.ringing:
                     self.ring.stop()
         except Exception as e:
-            print("event error", e)
+            core.log.exception("ошибка обработки события %s", ev)
 
     def start_ring(self, number="", name="", test=False):
         muted = time.time() < self.s.get("muted_until", 0) or not self.s.get("enabled")
@@ -162,7 +162,7 @@ class App:
                     pl.play(tone["file"], vol, loop=True, fade_in=self.s["fade_in"],
                             start_volume=self.s["start_volume"] / 100, device=dev, max_sec=self.s["max_ring"])
                 except Exception as e:
-                    print("play error", e)
+                    core.log.exception("не удалось проиграть мелодию")
             if not test:
                 tone["plays"] = tone.get("plays", 0) + 1
                 self.store.save()
@@ -183,17 +183,24 @@ class App:
 
     # ------------------------------------------------------------ updates
     def _after_start(self):
-        try:
-            exe = Path(sys.executable)
-            exe.with_name(exe.stem + ".new.exe").unlink(missing_ok=True)
-        except Exception:
-            pass
+        """Вызывается, когда окно поднялось."""
+        updater.cleanup()
+        args = sys.argv[1:]
+        if "--updated" in args:
+            updater.mark_started()
+            core.log.info("запущена после обновления")
+        if "--rollback" in args:
+            i = args.index("--rollback")
+            bad = args[i + 1] if i + 1 < len(args) else ""
+            self.s["skip_version"] = bad
+            core.log.error("версия %s не запустилась, вернулись на %s", bad, core.VERSION)
+            self._notify(f"Новая версия {bad} не запустилась, поэтому вернул {core.VERSION}. "
+                         "Пожалуйста, сообщи о проблеме в Настройках.", "Обновление откатилось")
         last = self.s.get("last_version")
-        if last and last != core.VERSION:
+        if last and last != core.VERSION and "--rollback" not in args:
             self._notify(f"«Перезвон» обновлён до версии {core.VERSION}.")
-        if last != core.VERSION:
-            self.s["last_version"] = core.VERSION
-            self.store.save()
+        self.s["last_version"] = core.VERSION
+        self.store.save()
 
     def _update_loop(self):
         time.sleep(20)
@@ -208,8 +215,18 @@ class App:
         self.update_busy = "checking"
         self.update_error = ""
         try:
-            self.update = updater.check()
+            self.update, meta = updater.check(self.s.get("update_channel", "stable"),
+                                              self.s.get("update_manifests"), self.s.get("skip_version", ""))
+            if meta["manifests"] and meta["manifests"] != self.s.get("update_manifests"):
+                core.log.info("адреса обновлений изменились: %s", meta["manifests"])
+                self.s["update_manifests"] = meta["manifests"]
+                self.store.save()
+            if meta["links"] is not None and meta["links"] != self.s.get("links"):
+                self.s["links"] = meta["links"]
+                self.store.save()
+            core.log.info("проверка обновлений: %s", self.update["version"] if self.update else "нет новых")
         except Exception as e:
+            core.log.warning("проверка обновлений не удалась: %s", e)
             self.update_error = f"Не удалось проверить обновления: {e}"
         finally:
             self.update_busy = ""
@@ -224,18 +241,21 @@ class App:
             return {"ok": False, "error": "Нет новой версии."}
         if not updater.is_frozen():
             self.open_url(self.update["page"])
-            return {"ok": False, "error": "Это запуск из исходников — открыл страницу релиза."}
+            return {"ok": False, "error": "Это запуск из исходников: открыл страницу релиза."}
         if self.update_busy:
             return {"ok": False, "error": "Уже идёт."}
         self.update_busy = "downloading"
         self.update_progress = 0.0
         self.update_error = ""
+        core.log.info("обновление до %s: скачиваю", self.update["version"])
         try:
             updater.download_and_install(self.update, lambda p: setattr(self, "update_progress", p))
         except Exception as e:
+            core.log.warning("обновление не удалось: %s", e)
             self.update_busy = ""
             self.update_error = str(e)
             return {"ok": False, "error": str(e)}
+        core.log.info("обновление до %s: перезапуск", self.update["version"])
         threading.Timer(0.5, self.quit).start()
         return {"ok": True}
 
@@ -243,6 +263,98 @@ class App:
         r = self.install_update()
         if not r.get("ok") and r.get("error"):
             self._notify(r["error"], "Обновление")
+
+    # ------------------------------------------------------------ problem report
+    def _diagnostics(self):
+        """Сводка для отчёта о проблеме. Без номеров, имён и пути с именем пользователя."""
+        import platform
+        home = str(Path.home())
+
+        def anon(x):
+            return str(x).replace(home, "%USERPROFILE%")
+
+        def scrub(t):
+            return re.sub(r"\d{5,}", "#", t)
+
+        w = self.watcher
+        mexe = core.mango_exe()
+        lp = Path(self._log_path())
+        st = lp.stat() if lp.exists() else None
+        lines = [
+            f"Перезвон {core.VERSION} ({'exe' if updater.is_frozen() else 'исходники'}), канал {self.s.get('update_channel')}",
+            f"Windows: {platform.platform()}",
+            f"Папка программы: {anon(Path(sys.executable).parent)}",
+            f"Манго запущен: {self._mango}; версия: {core.file_version(mexe) if mexe else '?'}; статус: {w.mango_status or '?'}",
+            f"Журнал Манго: {anon(lp)}; есть: {bool(st)}"
+            + (f"; {st.st_size // 1024} КБ, изменён {datetime.fromtimestamp(st.st_mtime):%Y-%m-%d %H:%M}" if st else ""),
+            f"Ошибка чтения: {w.error or 'нет'}; событий с запуска: {w.events}; последнее: {w.last_event[0] or '—'}"
+            + (f" в {datetime.fromtimestamp(w.last_event[1]):%H:%M:%S}" if w.last_event[1] else ""),
+            f"Режим: {self.s.get('mode')}, громкость {self.s.get('volume')}%, "
+            f"устройство: {'выбрано' if self.s.get('device') else 'по умолчанию'}{', дубль' if self.s.get('device2') else ''}, "
+            f"правил: {len(self.s.get('rules', []))}, тихие часы: {self.s['quiet'].get('enabled')}, "
+            f"автозапуск: {self.s.get('autostart')}, включено: {self.s.get('enabled')}",
+            f"Мелодий: {len(self.store.library)}, звонков в истории: {len(self.store.history)}, "
+            f"устройств вывода: {len(core.playback_devices())}",
+        ]
+        out = "\n".join(lines)
+        try:
+            tail = core.LOG_FILE.read_text("utf-8", "replace").splitlines()[-150:]
+            out += "\n\n--- журнал программы ---\n" + scrub(anon("\n".join(tail)))
+        except OSError:
+            pass
+        if st:
+            try:
+                with open(lp, "rb") as f:
+                    f.seek(max(0, st.st_size - 3_000_000))
+                    tg = [ln for ln in f.read().decode("utf-8", "replace").splitlines() if '"phone.tonegen"' in ln][-30:]
+                out += "\n\n--- сигналы Манго (последние 30) ---\n" + scrub("\n".join(tg))
+            except OSError:
+                pass
+        return out
+
+    def report_problem(self, text):
+        """Сохраняет отчёт на рабочий стол и открывает страницу, куда его отправить."""
+        import urllib.parse
+        core.log.info("готовлю отчёт о проблеме")
+        diag = self._diagnostics()
+        desk = Path.home() / "Desktop"
+        if not desk.exists():
+            desk = core.DATA
+        f = desk / f"perezvon-otchet-{datetime.now():%Y%m%d-%H%M}.txt"
+        f.write_text(f"Что случилось:\n{text or '(не написано)'}\n\n{diag}\n", encoding="utf-8")
+        support = (self.s.get("links") or {}).get("support")
+        if support:
+            self.open_url(support)
+        else:
+            body = (f"**Что случилось:**\n{text or ''}\n\n**Версия:** {core.VERSION}\n\n"
+                    f"Перетащи сюда файл `{f.name}` с рабочего стола.")
+            q = urllib.parse.urlencode({"title": (text or "Проблема")[:80], "body": body})
+            self.open_url(f"https://github.com/{updater.REPO}/issues/new?{q}")
+        open_select(f)
+        return {"ok": True, "file": f.name, "support": support or "github"}
+
+    # ------------------------------------------------------------ first-run wizard
+    def wizard_check(self):
+        lp = Path(self._log_path())
+        mexe = core.mango_exe()
+        return {"mango": core.mango_running(), "log": lp.exists(), "log_path": str(lp),
+                "mango_version": core.file_version(mexe) if mexe else ""}
+
+    def pick_log(self):
+        r = self.window.create_file_dialog(webview.FileDialog.OPEN, file_types=("Журнал (*.log)", "Все файлы (*.*)"))
+        if r:
+            self.set_setting("log_path", r[0])
+            return r[0]
+        return ""
+
+    def finish_wizard(self, autostart):
+        self.s["onboarded"] = True
+        self.s["hint_done"] = True
+        self.store.save()
+        if autostart is not None:
+            self.set_setting("autostart", bool(autostart))
+        core.log.info("мастер первого запуска пройден")
+        return True
 
     # ------------------------------------------------------------ JS API
     def get_state(self):
@@ -266,6 +378,7 @@ class App:
                 "quiet_now": self._in_quiet(), "previewing": self.preview_player.playing,
                 "update": self.update, "update_busy": self.update_busy,
                 "update_progress": round(self.update_progress, 3), "update_error": self.update_error,
+                "mango_status": self.watcher.mango_status,
             },
         }
 
@@ -543,7 +656,8 @@ class App:
 API_METHODS = ["get_state", "get_status", "set_setting", "mute", "preview", "stop_preview", "set_rating",
                "toggle_fav", "rename", "delete_tone", "add_files", "generate_tone", "catalog_search",
                "catalog_preview", "catalog_add", "export_pack", "import_pack", "test_call", "stop_ring_api",
-               "clear_history", "open_folder", "open_url", "hide", "check_update", "install_update"]
+               "clear_history", "open_folder", "open_url", "hide", "check_update", "install_update",
+               "report_problem", "wizard_check", "pick_log", "finish_wizard"]
 
 
 class Api:
@@ -562,6 +676,15 @@ def _mk(name):
 
 for _n in API_METHODS:
     setattr(Api, _n, _mk(_n))
+
+
+def open_select(path):
+    """Открывает Проводник с выделенным файлом."""
+    import subprocess
+    try:
+        subprocess.Popen(["explorer", "/select,", str(path)])
+    except OSError:
+        pass
 
 
 # ---------------------------------------------------------------- autostart
@@ -592,9 +715,22 @@ def single_instance(app_ref):
     import ctypes
     k32 = ctypes.windll.kernel32
     k32.CreateMutexW.restype = ctypes.c_void_p
-    app_ref["_mutex"] = k32.CreateMutexW(None, False, "Local\\PerezvonSingleInstance")
+    k32.CloseHandle.argtypes = [ctypes.c_void_p]
+    # После обновления/отката прежняя копия может ещё закрываться: ждём её до 60 секунд.
+    after_update = "--updated" in sys.argv or "--rollback" in sys.argv
+    wait_until = time.time() + (60 if after_update else 0)
+    while True:
+        app_ref["_mutex"] = k32.CreateMutexW(None, False, "Local\\PerezvonSingleInstance")
+        busy = k32.GetLastError() == 183  # ERROR_ALREADY_EXISTS
+        if not busy or time.time() >= wait_until:
+            break
+        k32.CloseHandle(app_ref["_mutex"])
+        time.sleep(0.5)
+    if busy:
+        core.log.info("«Перезвон» уже запущен%s, передаю ему управление",
+                      " (прежняя копия не закрылась за минуту)" if after_update else "")
     port_file = core.DATA / "instance.port"
-    if k32.GetLastError() == 183:  # ERROR_ALREADY_EXISTS
+    if busy:
         try:
             port = int(port_file.read_text())
             with socket.create_connection(("127.0.0.1", port), timeout=2) as c:
@@ -627,6 +763,8 @@ def single_instance(app_ref):
 
 
 def main():
+    core.setup_logging()
+    core.log.info("старт %s, аргументы: %s", core.VERSION, " ".join(a for a in sys.argv[1:] if a.startswith("--")))
     ref = {}
     single_instance(ref)
     hidden = "--tray" in sys.argv
@@ -654,6 +792,7 @@ def main():
         if len(sys.argv) > 1 and sys.argv[1].lower().endswith((".perezvon", ".zip")):
             app.import_pack(sys.argv[1])
 
+    core.log.info("открываю окно")
     webview.start(started, private_mode=True)
 
 
