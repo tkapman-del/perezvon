@@ -1,0 +1,376 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<title>Перезвон</title>
+<style>
+:root{
+  --bg:#0f1115;--panel:#161922;--panel2:#1c2030;--line:#262b3b;--text:#e8eaf2;--mut:#8b91a7;
+  --acc:#7c6cff;--acc2:#38bdf8;--ok:#34d399;--warn:#fbbf24;--bad:#f87171;--star:#fbbf24;
+}
+*{box-sizing:border-box}
+html,body{margin:0;height:100%;background:var(--bg);color:var(--text);font:14px/1.45 "Segoe UI",system-ui,sans-serif;user-select:none}
+button,input,select{font:inherit;color:inherit}
+.app{display:grid;grid-template-columns:220px 1fr;height:100%}
+aside{background:var(--panel);border-right:1px solid var(--line);display:flex;flex-direction:column;padding:18px 12px}
+.brand{display:flex;gap:10px;align-items:center;padding:4px 8px 18px}
+.logo{width:34px;height:34px;border-radius:10px;background:linear-gradient(180deg,#7c5cff,#38bdf8);display:grid;place-items:center;font-size:18px}
+.brand b{font-size:17px}.brand small{display:block;color:var(--mut);font-size:11px}
+nav button{display:flex;gap:10px;align-items:center;width:100%;text-align:left;background:none;border:0;padding:9px 12px;border-radius:9px;color:var(--mut);cursor:pointer;margin-bottom:2px}
+nav button:hover{background:var(--panel2);color:var(--text)}
+nav button.on{background:var(--panel2);color:var(--text);box-shadow:inset 3px 0 0 var(--acc)}
+.status{margin-top:auto;background:var(--panel2);border-radius:12px;padding:12px;font-size:12.5px}
+.status .row{display:flex;justify-content:space-between;gap:8px;margin:3px 0}
+.dot{display:inline-block;width:8px;height:8px;border-radius:50%;margin-right:6px;background:var(--mut)}
+.dot.ok{background:var(--ok)}.dot.bad{background:var(--bad)}.dot.warn{background:var(--warn)}
+main{overflow:auto;padding:22px 28px 40px}
+h1{font-size:22px;margin:0 0 4px}.sub{color:var(--mut);margin:0 0 18px}
+.bar{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-bottom:14px}
+.btn{background:var(--panel2);border:1px solid var(--line);padding:7px 13px;border-radius:9px;cursor:pointer;white-space:nowrap}
+.btn:hover{border-color:#3a4160}.btn.p{background:var(--acc);border-color:var(--acc);color:#fff}.btn.p:hover{filter:brightness(1.1)}
+.btn.sm{padding:4px 9px;font-size:12.5px}.btn.ghost{background:none}
+.btn.danger:hover{border-color:var(--bad);color:var(--bad)}
+input[type=text],input[type=password],input[type=time],input[type=number],select{background:var(--panel2);border:1px solid var(--line);border-radius:9px;padding:7px 10px;outline:none}
+input:focus,select:focus{border-color:var(--acc)}
+.seg{display:inline-flex;background:var(--panel2);border:1px solid var(--line);border-radius:9px;padding:2px}
+.seg button{background:none;border:0;padding:5px 11px;border-radius:7px;cursor:pointer;color:var(--mut)}
+.seg button.on{background:var(--acc);color:#fff}
+.list{display:flex;flex-direction:column;gap:6px}
+.tone{display:grid;grid-template-columns:38px 1fr auto auto auto;gap:12px;align-items:center;background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:9px 12px}
+.tone.def{border-color:var(--acc);box-shadow:0 0 0 1px var(--acc) inset}
+.tone .play{width:38px;height:38px;border-radius:50%;border:0;background:var(--panel2);cursor:pointer;font-size:14px}
+.tone .play:hover{background:var(--acc);color:#fff}
+.tone .play.on{background:var(--acc);color:#fff}
+.tone .nm{font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.tone .ds{color:var(--mut);font-size:12.5px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.badge{display:inline-block;font-size:11px;padding:1px 7px;border-radius:20px;background:var(--panel2);color:var(--mut);margin-left:6px;font-weight:500;vertical-align:1px}
+.badge.acc{background:rgba(124,108,255,.18);color:#b4abff}
+.stars{display:inline-flex;gap:1px;cursor:pointer}
+.stars span{font-size:17px;color:#3a3f55;transition:color .1s}
+.stars span.f{color:var(--star)}
+.stars:hover span{color:var(--star)}
+.stars span:hover~span{color:#3a3f55}
+.fav{background:none;border:0;cursor:pointer;font-size:18px;color:#3a3f55}.fav.on{color:#f472b6}
+.menu{position:relative}
+.menu .dd{display:none;position:absolute;right:0;top:100%;z-index:5;background:var(--panel2);border:1px solid var(--line);border-radius:10px;padding:5px;min-width:200px;box-shadow:0 10px 30px rgba(0,0,0,.4)}
+.menu.open .dd{display:block}
+.dd button{display:block;width:100%;text-align:left;background:none;border:0;padding:7px 10px;border-radius:7px;cursor:pointer}
+.dd button:hover{background:var(--panel)}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:16px 18px;margin-bottom:14px}
+.card h3{margin:0 0 10px;font-size:15px}
+.field{display:grid;grid-template-columns:220px 1fr;gap:14px;align-items:center;padding:8px 0;border-top:1px solid var(--line)}
+.field:first-of-type{border-top:0}
+.field .lbl small{display:block;color:var(--mut);font-size:12px}
+.range{display:flex;align-items:center;gap:10px}.range input{flex:1;accent-color:var(--acc)}
+.range output{width:46px;text-align:right;color:var(--mut)}
+.sw{position:relative;width:42px;height:24px;display:inline-block}
+.sw input{display:none}.sw span{position:absolute;inset:0;background:#2c3247;border-radius:20px;cursor:pointer;transition:.15s}
+.sw span:after{content:"";position:absolute;left:3px;top:3px;width:18px;height:18px;border-radius:50%;background:#fff;transition:.15s}
+.sw input:checked+span{background:var(--acc)}.sw input:checked+span:after{left:21px}
+table{width:100%;border-collapse:collapse}
+td,th{padding:8px 10px;border-bottom:1px solid var(--line);text-align:left}
+th{color:var(--mut);font-weight:500;font-size:12.5px}
+.empty{color:var(--mut);text-align:center;padding:40px}
+.ring{position:fixed;right:22px;bottom:22px;background:linear-gradient(135deg,#7c5cff,#2fa8e0);color:#fff;padding:14px 18px;border-radius:14px;box-shadow:0 12px 40px rgba(0,0,0,.5);display:none;gap:14px;align-items:center;z-index:10}
+.ring.on{display:flex;animation:pop .25s}
+.ring .bell{font-size:26px;animation:shake 1s infinite}
+@keyframes shake{0%,100%{transform:rotate(0)}10%,30%{transform:rotate(-14deg)}20%,40%{transform:rotate(14deg)}50%{transform:rotate(0)}}
+@keyframes pop{from{transform:translateY(20px);opacity:0}}
+.toast{position:fixed;left:50%;bottom:24px;transform:translateX(-50%);background:#2a3045;padding:10px 16px;border-radius:10px;opacity:0;transition:.25s;pointer-events:none;z-index:20}
+.toast.on{opacity:1}
+.upd{display:flex;gap:12px;align-items:center;background:rgba(99,102,241,.12);border:1px solid rgba(129,140,248,.4);border-radius:12px;padding:12px 14px;margin-bottom:16px}
+.upd .t{flex:1}.upd .t small{display:block;color:var(--mut,#9aa3b8);font-size:12.5px;margin-top:2px;white-space:pre-line;max-height:60px;overflow:hidden}
+.pbar{height:6px;background:var(--panel2);border-radius:4px;overflow:hidden;margin-top:6px}.pbar i{display:block;height:100%;background:var(--acc)}
+.hint{background:rgba(251,191,36,.08);border:1px solid rgba(251,191,36,.3);color:#f3d68a;border-radius:12px;padding:12px 14px;margin-bottom:16px;font-size:13.5px}
+.hint b{color:#fde68a}
+.rules .r{display:grid;grid-template-columns:1fr 1fr 1.2fr auto;gap:8px;margin-bottom:6px}
+.cat .tone{grid-template-columns:38px 1fr auto auto}
+.rate{font-size:13px;color:var(--star);white-space:nowrap}.rate small{color:var(--mut)}
+a{color:var(--acc2);cursor:pointer;text-decoration:none}
+.sel{width:18px;height:18px;accent-color:var(--acc)}
+.tiny{font-size:12px;color:var(--mut)}
+.chip{font-size:11px;padding:1px 7px;border:1px solid var(--line);border-radius:20px;color:var(--mut);margin-right:3px}
+::-webkit-scrollbar{width:10px}::-webkit-scrollbar-thumb{background:#262b3b;border-radius:10px;border:2px solid var(--bg)}
+</style>
+</head>
+<body>
+<div class="app">
+  <aside>
+    <div class="brand"><div class="logo">🔔</div><div><b>Перезвон</b><small>рингтоны для Манго</small></div></div>
+    <nav id="nav">
+      <button data-tab="lib" class="on">🎵 Мои рингтоны</button>
+      <button data-tab="top">🏆 Рейтинг</button>
+      <button data-tab="cat">🌐 Каталог</button>
+      <button data-tab="rules">🧭 Правила</button>
+      <button data-tab="hist">🕘 История</button>
+      <button data-tab="set">⚙️ Настройки</button>
+    </nav>
+    <div class="status" id="status"></div>
+  </aside>
+  <main id="main"></main>
+</div>
+<div class="ring" id="ring"><div class="bell">🔔</div><div><b id="ringWho"></b><div class="tiny" style="color:#e6e9ff" id="ringTone"></div></div><button class="btn sm" onclick="api('stop_ring_api')">Тише</button></div>
+<div class="toast" id="toast"></div>
+
+<script>
+let S=null, tab='lib', libFilter='all', libSort='rating', selected=new Set(), playing=null, cat={q:'ringtone',sort:'rating_desc',dur:30,votes:3,page:1,cc0:false,res:null,err:''};
+const $=s=>document.querySelector(s);
+function plural(n,a,b,c){n=Math.abs(n)%100;const n1=n%10;if(n>10&&n<20)return c;if(n1>1&&n1<5)return b;if(n1==1)return a;return c}
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+async function api(fn,...a){return await window.pywebview.api[fn](...a)}
+function toast(t){const e=$('#toast');e.textContent=t;e.classList.add('on');clearTimeout(e._t);e._t=setTimeout(()=>e.classList.remove('on'),2200)}
+async function load(){S=await api('get_state');render()}
+function tone(id){return S.library.find(t=>t.id===id)}
+const SRC={builtin:'встроенный',generated:'сгенерирован',file:'свой файл',freesound:'Freesound',pack:'из подборки'};
+
+document.getElementById('nav').onclick=e=>{const b=e.target.closest('button');if(!b)return;tab=b.dataset.tab;document.querySelectorAll('nav button').forEach(x=>x.classList.toggle('on',x===b));render()};
+
+function stars(t){let h='<span class="stars" data-id="'+t.id+'">';for(let i=1;i<=5;i++)h+=`<span data-n="${i}" class="${i<=(t.rating||0)?'f':''}">★</span>`;return h+'</span>'}
+function toneRow(t,opts={}){
+  const isDef=S.settings.default_tone===t.id;
+  const badges=[];
+  if(isDef)badges.push('<span class="badge acc">по умолчанию</span>');
+  if(S.settings.internal_tone===t.id)badges.push('<span class="badge">внутренние</span>');
+  if(S.settings.call_waiting_tone===t.id)badges.push('<span class="badge">2-я линия</span>');
+  if(t.missing)badges.push('<span class="badge" style="color:var(--bad)">файл пропал</span>');
+  const meta=[SRC[t.source]||t.source];
+  if(t.author&&t.source!=='builtin'&&t.source!=='generated')meta.push(esc(t.author));
+  if(t.license&&t.source==='freesound')meta.push(esc(t.license));
+  if(t.community_rating)meta.push('★'+t.community_rating+' на Freesound');
+  if(t.pack_rating)meta.push('оценка от '+esc(t.pack_from)+': '+'★'.repeat(t.pack_rating));
+  if(t.plays)meta.push('звонил '+t.plays+' '+plural(t.plays,'раз','раза','раз'));
+  return `<div class="tone ${isDef?'def':''}">
+    <button class="play ${playing===t.id?'on':''}" onclick="togglePlay('${t.id}')">${playing===t.id?'■':'▶'}</button>
+    <div style="min-width:0"><div class="nm">${opts.rank?'<span style="color:var(--mut)">#'+opts.rank+'</span> ':''}${esc(t.name)}${badges.join('')}</div>
+      <div class="ds">${esc(t.desc||'')}${t.desc?' · ':''}${meta.join(' · ')}</div></div>
+    ${stars(t)}
+    <button class="fav ${t.favorite?'on':''}" title="В избранное" onclick="act('toggle_fav','${t.id}')">♥</button>
+    <div class="menu"><button class="btn sm ghost" onclick="openMenu(this)">⋯</button><div class="dd">
+      <button onclick="setTone('default_tone','${t.id}')">Сделать основным</button>
+      <button onclick="setTone('internal_tone','${t.id}')">Для внутренних звонков</button>
+      <button onclick="setTone('call_waiting_tone','${t.id}')">Для второй линии</button>
+      <button onclick="addRuleFor('${t.id}')">Назначить на номер…</button>
+      <button onclick="renameTone('${t.id}')">Переименовать</button>
+      <button onclick="toggleSel('${t.id}')">${selected.has(t.id)?'Убрать из подборки':'Отметить для подборки'}</button>
+      ${t.url?`<button onclick="api('open_url','${esc(t.url)}')">Открыть источник</button>`:''}
+      ${t.source!=='builtin'?`<button style="color:var(--bad)" onclick="delTone('${t.id}')">Удалить</button>`:''}
+    </div></div>
+  </div>`;
+}
+document.addEventListener('click',e=>{
+  const st=e.target.closest('.stars span');
+  if(st){act('set_rating',st.parentElement.dataset.id,+st.dataset.n);return}
+  if(!e.target.closest('.menu'))document.querySelectorAll('.menu.open').forEach(m=>m.classList.remove('open'));
+});
+function openMenu(b){const m=b.parentElement;const o=m.classList.contains('open');document.querySelectorAll('.menu.open').forEach(x=>x.classList.remove('open'));if(!o)m.classList.add('open')}
+async function act(fn,...a){await api(fn,...a);await load()}
+async function setTone(k,id){await api('set_setting',k,id);toast('Готово');load()}
+async function togglePlay(id){
+  if(playing===id){await api('stop_preview');playing=null;render();return}
+  playing=id;render();await api('preview',id);
+}
+function renameTone(id){const t=tone(id);const n=prompt('Название мелодии',t.name);if(n)act('rename',id,n)}
+function delTone(id){if(confirm('Удалить «'+tone(id).name+'»?'))act('delete_tone',id)}
+function toggleSel(id){selected.has(id)?selected.delete(id):selected.add(id);render()}
+
+// ---------------- вкладки
+function viewLib(){
+  let L=[...S.library];
+  if(libFilter==='fav')L=L.filter(t=>t.favorite);
+  if(libFilter==='mine')L=L.filter(t=>t.source!=='builtin');
+  if(libFilter==='builtin')L=L.filter(t=>t.source==='builtin');
+  if(libSort==='rating')L.sort((a,b)=>(b.rating||0)-(a.rating||0)||(b.favorite-a.favorite));
+  if(libSort==='name')L.sort((a,b)=>a.name.localeCompare(b.name,'ru'));
+  if(libSort==='new')L.sort((a,b)=>(b.added||'').localeCompare(a.added||''));
+  if(libSort==='plays')L.sort((a,b)=>(b.plays||0)-(a.plays||0));
+  const mango=S.status.mango===false?'':'';
+  return `<h1>Мои рингтоны</h1><p class="sub">Выбери, что будет звонить вместо мелодии Манго. Оценивай звёздами — по ним строится рейтинг и режим «случайный из топа».</p>
+  ${hintMango()}
+  <div class="bar">
+    <button class="btn p" onclick="genTone()">✨ Сгенерировать новый</button>
+    <button class="btn" onclick="addFiles()">＋ Свой файл</button>
+    <button class="btn" onclick="importPack()">📦 Импорт подборки</button>
+    <button class="btn" onclick="exportPack()" title="Отметь мелодии через меню ⋯ или экспортируй избранное">📤 Поделиться${selected.size?' ('+selected.size+')':''}</button>
+    <button class="btn" onclick="api('test_call')">📞 Тестовый звонок</button>
+  </div>
+  <div class="bar">
+    <div class="seg">${[['all','Все'],['fav','♥ Избранное'],['mine','Мои'],['builtin','Встроенные']].map(([k,n])=>`<button class="${libFilter===k?'on':''}" onclick="libFilter='${k}';render()">${n}</button>`).join('')}</div>
+    <span class="tiny" style="margin-left:auto">Сортировка</span>
+    <select onchange="libSort=this.value;render()">${[['rating','по оценке'],['name','по названию'],['new','новые'],['plays','по звонкам']].map(([k,n])=>`<option value="${k}" ${libSort===k?'selected':''}>${n}</option>`).join('')}</select>
+  </div>
+  <div class="list">${L.map(t=>toneRow(t)).join('')||'<div class="empty">Пусто</div>'}</div>`;
+}
+function hintMango(){
+  if(S.settings.hint_done)return '';
+  return `<div class="hint"><b>Один раз:</b> в Манго открой <b>Настройки → Звук</b> и убавь <b>громкость звонка</b> до нуля — тогда будет звучать только «Перезвон». Сам звонок в Манго от этого не пропадёт. <a onclick="setS('hint_done',true)">Сделал, скрыть</a></div>`;
+}
+function viewTop(){
+  const rated=S.library.filter(t=>t.rating>0).sort((a,b)=>b.rating-a.rating||(b.plays||0)-(a.plays||0));
+  const unrated=S.library.filter(t=>!t.rating).length;
+  return `<h1>Рейтинг</h1><p class="sub">Твой личный топ. Чем выше оценка, тем чаще мелодия выпадает в режиме «случайный из топа». Оценки уходят вместе с подборкой — коллеги увидят, что тебе нравится.</p>
+  <div class="bar"><span class="tiny">Режим звонка:</span>${modeSeg()}<span class="tiny" style="margin-left:auto">Без оценки: ${unrated}</span></div>
+  <div class="list">${rated.map((t,i)=>toneRow(t,{rank:i+1})).join('')||'<div class="empty">Пока нет оценок. Поставь звёзды на вкладке «Мои рингтоны».</div>'}</div>`;
+}
+function modeSeg(){return `<div class="seg">${[['single','Одна мелодия'],['shuffle_fav','Случайная из ♥'],['shuffle_top','Случайная из топа (★3+)']].map(([k,n])=>`<button class="${S.settings.mode===k?'on':''}" onclick="setS('mode','${k}')">${n}</button>`).join('')}</div>`}
+function viewCat(){
+  const key=S.settings.freesound_key;
+  let body='';
+  if(!key){
+    body=`<div class="card"><h3>Подключи каталог Freesound</h3>
+    <p>Freesound — открытая библиотека из сотен тысяч звуков под лицензиями Creative Commons, у каждого есть рейтинг сообщества. Чтобы искать прямо отсюда, нужен бесплатный ключ (2 минуты):</p>
+    <ol><li>Зарегистрируйся на <a onclick="api('open_url','https://freesound.org/home/register/')">freesound.org</a>.</li>
+    <li>Открой <a onclick="api('open_url','https://freesound.org/apiv2/apply/')">freesound.org/apiv2/apply</a>, создай ключ (название любое).</li>
+    <li>Скопируй <b>Client secret / Api key</b> и вставь сюда:</li></ol>
+    <div class="bar"><input type="password" id="fsk" placeholder="API-ключ" style="flex:1"><button class="btn p" onclick="saveKey()">Сохранить</button></div>
+    <p class="tiny">Раздаёшь программу коллегам? Положи рядом с exe файл <code>perezvon.config.json</code> с <code>{"freesound_key":"…"}</code> — им не придётся заводить свой.</p></div>`;
+  }else{
+    let res='';
+    if(cat.err)res=`<div class="empty" style="color:var(--bad)">${esc(cat.err)}</div>`;
+    else if(cat.loading)res='<div class="empty">Ищу…</div>';
+    else if(cat.res){
+      res=`<p class="tiny">Найдено: ${cat.res.count}. Звуки — работа авторов Freesound; при CC BY нужно упоминать автора, при NC — только некоммерческое использование.</p><div class="list cat">`+
+      cat.res.results.map((r,i)=>`<div class="tone">
+        <button class="play ${playing==='fs'+r.fs_id?'on':''}" onclick="catPlay(${i})">${playing==='fs'+r.fs_id?'■':'▶'}</button>
+        <div style="min-width:0"><div class="nm">${esc(r.name)}</div>
+        <div class="ds">${esc(r.author)} · ${r.duration} с · ${esc(r.license)} · ⬇ ${r.downloads} ${r.tags.map(t=>'<span class="chip">'+esc(t)+'</span>').join('')}</div></div>
+        <div class="rate">${r.votes?'★ '+r.rating.toFixed(1)+' <small>('+r.votes+')</small>':'<small>нет оценок</small>'}</div>
+        ${r.in_library?'<span class="badge acc">в коллекции</span>':`<button class="btn sm p" onclick="catAdd(${i})">＋ Взять</button>`}
+      </div>`).join('')+'</div>'+
+      `<div class="bar" style="margin-top:12px;justify-content:center">${cat.page>1?'<button class="btn" onclick="catGo(-1)">← Назад</button>':''}<span class="tiny">стр. ${cat.page}</span>${cat.res.next?'<button class="btn" onclick="catGo(1)">Дальше →</button>':''}</div>`;
+    }else res='<div class="empty">Начни с поиска — например «ringtone», «marimba», «chime», «bell», «notification».</div>';
+    body=`<div class="bar">
+      <input type="text" id="q" value="${esc(cat.q)}" placeholder="Что ищем (лучше по-английски)" style="flex:1;min-width:200px" onkeydown="if(event.key==='Enter')catSearch()">
+      <button class="btn p" onclick="catSearch()">Найти</button></div>
+    <div class="bar">
+      <select id="csort">${[['rating_desc','★ Лучшие по рейтингу'],['downloads_desc','⬇ Самые скачиваемые'],['score','Самые подходящие'],['created_desc','Новые']].map(([k,n])=>`<option value="${k}" ${cat.sort===k?'selected':''}>${n}</option>`).join('')}</select>
+      <span class="tiny">до</span><select id="cdur">${[10,20,30,60].map(d=>`<option ${cat.dur==d?'selected':''}>${d}</option>`).join('')}</select><span class="tiny">сек</span>
+      <span class="tiny">мин. оценок</span><select id="cvotes">${[0,3,10,30].map(d=>`<option ${cat.votes==d?'selected':''}>${d}</option>`).join('')}</select>
+      <label class="tiny"><input type="checkbox" id="ccc0" ${cat.cc0?'checked':''}> только CC0 (без условий)</label>
+    </div>${res}`;
+  }
+  return `<h1>Каталог</h1><p class="sub">Источник новых мелодий — <a onclick="api('open_url','https://freesound.org')">Freesound.org</a>, сортировка по рейтингу сообщества. Понравилось — «Взять», и мелодия окажется в твоей коллекции.</p>${body}`;
+}
+function viewRules(){
+  const opts=sel=>S.library.map(t=>`<option value="${t.id}" ${sel===t.id?'selected':''}>${esc(t.name)}</option>`).join('');
+  const rules=S.settings.rules||[];
+  return `<h1>Правила</h1><p class="sub">Своя мелодия для начальника, для мамы, для клиентов из Москвы. Правила проверяются сверху вниз.</p>
+  <div class="card rules"><h3>По номеру или имени</h3>
+  <div class="r tiny"><span>Номер или маска</span><span>Подпись</span><span>Мелодия</span><span></span></div>
+  ${rules.map((r,i)=>`<div class="r"><input type="text" value="${esc(r.pattern)}" onchange="ruleSet(${i},'pattern',this.value)" placeholder="7495* или 79101234567">
+    <input type="text" value="${esc(r.label||'')}" onchange="ruleSet(${i},'label',this.value)" placeholder="Начальник">
+    <select onchange="ruleSet(${i},'tone',this.value)">${opts(r.tone)}</select>
+    <button class="btn sm danger" onclick="ruleDel(${i})">✕</button></div>`).join('')||'<p class="tiny">Правил пока нет.</p>'}
+  <div class="bar" style="margin-top:8px"><button class="btn" onclick="ruleAdd()">＋ Добавить правило</button>
+  <span class="tiny">«*» — любые цифры: <code>7495*</code> все московские, <code>*1234</code> оканчивающиеся на 1234. Буквы ищутся в имени звонящего.</span></div></div>
+  <div class="card"><h3>Внутренние звонки</h3>
+  <div class="field"><div class="lbl">Мелодия для коллег<small>короткий внутренний номер</small></div>
+    <select onchange="setS('internal_tone',this.value)"><option value="">— как обычно —</option>${opts(S.settings.internal_tone)}</select></div>
+  <div class="field"><div class="lbl">Внутренний — это до N цифр</div><input type="number" min="2" max="8" value="${S.settings.internal_max_len}" onchange="setS('internal_max_len',+this.value)" style="width:90px"></div></div>
+  <div class="card"><h3>Вторая линия</h3>
+  <div class="field"><div class="lbl">Сигнал, когда звонят во время разговора</div><label class="sw"><input type="checkbox" ${S.settings.call_waiting?'checked':''} onchange="setS('call_waiting',this.checked)"><span></span></label></div>
+  <div class="field"><div class="lbl">Мелодия</div><select onchange="setS('call_waiting_tone',this.value)">${opts(S.settings.call_waiting_tone)}</select></div>
+  <div class="field"><div class="lbl">Громкость</div>${range('call_waiting_volume',0,100,'%')}</div></div>`;
+}
+function viewHist(){
+  const H=S.history;
+  return `<h1>История</h1><p class="sub">Входящие звонки, которые поймал «Перезвон», и какая мелодия играла.</p>
+  <div class="bar"><button class="btn sm danger" onclick="if(confirm('Очистить историю?'))act('clear_history')">Очистить</button></div>
+  ${H.length?`<div class="card" style="padding:4px 8px"><table><tr><th>Когда</th><th>Кто</th><th>Мелодия</th><th>Почему</th><th>Звонил</th></tr>
+  ${H.map(h=>`<tr><td>${esc(h.at.replace('T',' '))}</td><td>${esc(h.name||'')} ${esc(h.number)}</td><td>${esc(h.tone)}${h.muted?' <span class="badge">без звука</span>':''}</td><td class="tiny">${esc(h.why)}</td><td>${h.rang} с</td></tr>`).join('')}</table></div>`:'<div class="empty">Звонков пока не было.</div>'}`;
+}
+function range(k,min,max,unit,sub){const v=sub?S.settings.quiet[sub]:S.settings[k];const key=sub?'quiet.'+sub:k;
+  return `<div class="range"><input type="range" min="${min}" max="${max}" value="${v}" oninput="this.nextElementSibling.value=this.value+'${unit}'" onchange="setS('${key}',+this.value)"><output>${v}${unit}</output></div>`}
+function sw(k,sub){const v=sub?S.settings.quiet[sub]:S.settings[k];const key=sub?'quiet.'+sub:k;return `<label class="sw"><input type="checkbox" ${v?'checked':''} onchange="setS('${key}',this.checked)"><span></span></label>`}
+function devSel(k){return `<select onchange="setS('${k}',this.value)"><option value="">${k==='device'?'Как в Windows (по умолчанию)':'— не дублировать —'}</option>${S.devices.map(d=>`<option ${S.settings[k]===d?'selected':''}>${esc(d)}</option>`).join('')}</select>`}
+function viewSet(){
+  const s=S.settings,q=s.quiet;
+  return `<h1>Настройки</h1><p class="sub">Версия ${S.version}. Данные лежат в %APPDATA%\\Perezvon — <a onclick="api('open_folder')">открыть папку</a>.</p>
+  <div class="card"><h3>Звонок</h3>
+  <div class="field"><div class="lbl">Рингтоны включены</div>${sw('enabled')}</div>
+  <div class="field"><div class="lbl">Режим</div>${modeSeg()}</div>
+  <div class="field"><div class="lbl">Громкость</div>${range('volume',0,100,'%')}</div>
+  <div class="field"><div class="lbl">Плавное нарастание<small>сек от тихого к полной громкости</small></div>${range('fade_in',0,20,'с')}</div>
+  <div class="field"><div class="lbl">Начинать с громкости</div>${range('start_volume',0,100,'%')}</div>
+  <div class="field"><div class="lbl">Не дольше<small>страховка, если звонок «завис»</small></div>${range('max_ring',10,180,'с')}</div>
+  <div class="field"><div class="lbl">Устройство</div>${devSel('device')}</div>
+  <div class="field"><div class="lbl">Дублировать на<small>например, колонки + гарнитура</small></div>${devSel('device2')}</div>
+  <div class="field"><div class="lbl">Без звука</div><div class="bar" style="margin:0">${S.status.muted?`<span class="badge acc">до ${new Date(S.status.muted_until*1000).toLocaleTimeString('ru',{hour:'2-digit',minute:'2-digit'})}</span><button class="btn sm" onclick="act('mute',0)">Включить звук</button>`:[30,60,180].map(m=>`<button class="btn sm" onclick="act('mute',${m})">${m<60?m+' мин':m/60+' ч'}</button>`).join('')}</div></div>
+  </div>
+  <div class="card"><h3>Тихие часы</h3>
+  <div class="field"><div class="lbl">Включить</div>${sw('','enabled')}</div>
+  <div class="field"><div class="lbl">С — по</div><div class="bar" style="margin:0"><input type="time" value="${q.from}" onchange="setS('quiet.from',this.value)"> — <input type="time" value="${q.to}" onchange="setS('quiet.to',this.value)"></div></div>
+  <div class="field"><div class="lbl">Громкость в тихие часы</div>${range('',0,100,'%','volume')}</div>
+  <div class="field"><div class="lbl">Все выходные — тихие</div>${sw('','weekends')}</div></div>
+  <div class="card"><h3>Система</h3>
+  <div class="field"><div class="lbl">Запускать вместе с Windows</div>${sw('autostart')}</div>
+  <div class="field"><div class="lbl">Уведомление «кто звонит»</div>${sw('notify')}</div>
+  <div class="field"><div class="lbl">Проверять обновления<small>версия ${S.version} · раз в 6 часов, с GitHub</small></div><div class="bar" style="margin:0">${sw('auto_update')}<button class="btn sm" onclick="checkUpd()">Проверить сейчас</button></div></div>
+  <div class="field"><div class="lbl">Ключ Freesound</div><div class="bar" style="margin:0"><input type="password" value="${esc(s.freesound_key)}" onchange="setS('freesound_key',this.value.trim())" style="flex:1" placeholder="для вкладки «Каталог»"></div></div>
+  <div class="field"><div class="lbl">Лог Манго<small>оставь пустым — найдётся сам</small></div><input type="text" value="${esc(s.log_path)}" placeholder="${esc(S.status.log_path)}" onchange="setS('log_path',this.value.trim())"></div>
+  </div>
+  <div class="card"><h3>Как это работает</h3><p class="tiny" style="margin:0">«Перезвон» не вмешивается в Манго: он читает журнал M.TALKER и, как только Манго начинает звонить, включает твою мелодию; когда трубку взяли или звонок сорвался — выключает. Работает в трее, памяти почти не ест. Закрытие окна не выключает программу — выход через иконку в трее.</p></div>`;
+}
+
+function updBanner(){
+  const st=S.status,u=st.update;
+  if(st.update_busy==='downloading')return `<div class="upd"><div class="t"><b>Скачиваю версию ${esc(u.version)}…</b><div class="pbar"><i style="width:${Math.round(st.update_progress*100)}%"></i></div><small>Программа перезапустится сама. Настройки и мелодии сохранятся.</small></div></div>`;
+  if(!u)return '';
+  return `<div class="upd"><div style="font-size:22px">⬆️</div><div class="t"><b>Вышла новая версия ${esc(u.version)}</b> <span class="tiny">(у тебя ${S.version})</span>${u.notes?`<small>${esc(u.notes)}</small>`:''}${st.update_error?`<small style="color:var(--bad)">${esc(st.update_error)}</small>`:''}</div>
+  <button class="btn ghost sm" onclick="api('open_url','${u.page}')">Что нового</button><button class="btn p" onclick="doUpdate()">Обновить</button></div>`;
+}
+async function doUpdate(){const r=await api('install_update');if(!r.ok&&r.error)alert(r.error);else toast('Обновляюсь…');load()}
+async function checkUpd(){toast('Проверяю…');const r=await api('check_update');await load();
+  if(r.error)alert(r.error);else if(!r.update)toast('У тебя последняя версия');}
+function render(){
+  const st=S.status;
+  const m=st.mango===true?'<span class="dot ok"></span>запущен':st.mango===false?'<span class="dot bad"></span>не запущен':'<span class="dot"></span>?';
+  $('#status').innerHTML=`<div class="row"><span>Манго</span><span>${m}</span></div>
+    <div class="row"><span>Журнал</span><span>${st.log&&!st.error?'<span class="dot ok"></span>слушаю':'<span class="dot bad"></span>'+(st.error?'ошибка':'нет')}</span></div>
+    <div class="row"><span>Звук</span><span>${!S.settings.enabled?'<span class="dot bad"></span>выключен':st.muted?'<span class="dot warn"></span>пауза':st.quiet_now?'<span class="dot warn"></span>тихие часы':'<span class="dot ok"></span>включён'}</span></div>
+    <div class="row"><span>Мелодия</span><span style="max-width:110px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${S.settings.mode==='single'?esc(tone(S.settings.default_tone)?.name||'—'):S.settings.mode==='shuffle_fav'?'случайная ♥':'случайная ★'}</span></div>`;
+  const v={lib:viewLib,top:viewTop,cat:viewCat,rules:viewRules,hist:viewHist,set:viewSet}[tab]();
+  const sc=$('#main').scrollTop;$('#main').innerHTML=updBanner()+v;$('#main').scrollTop=sc;
+}
+async function setS(k,v){await api('set_setting',k,v);await load()}
+async function genTone(){toast('Сочиняю…');const id=await api('generate_tone');await load();playing=id;render();api('preview',id)}
+async function addFiles(){const n=await api('add_files');if(n)toast('Добавлено: '+n);load()}
+async function importPack(){const r=await api('import_pack');if(r.ok)toast('Добавлено мелодий: '+r.count);else if(r.error)alert(r.error);load()}
+async function exportPack(){
+  let ids=[...selected];
+  if(!ids.length){ids=S.library.filter(t=>t.favorite||t.rating>=4).map(t=>t.id);if(!ids.length){alert('Отметь мелодии через меню ⋯ → «Отметить для подборки», или поставь ♥ / ★4+ — тогда они уйдут в подборку.');return}}
+  const r=await api('export_pack',ids);if(r.ok){toast('Подборка сохранена: '+r.count+' '+plural(r.count,'мелодия','мелодии','мелодий'));selected.clear();render()}else if(r.error)alert(r.error)}
+async function saveKey(){const k=$('#fsk').value.trim();if(!k)return;await setS('freesound_key',k);toast('Ключ сохранён')}
+function catRead(){cat.q=$('#q').value.trim()||'ringtone';cat.sort=$('#csort').value;cat.dur=+$('#cdur').value;cat.votes=+$('#cvotes').value;cat.cc0=$('#ccc0').checked}
+async function catSearch(p){catRead();cat.page=p||1;cat.loading=true;cat.err='';render();
+  const r=await api('catalog_search',cat.q,cat.sort,cat.dur,cat.votes,cat.page,cat.cc0);cat.loading=false;
+  if(r.ok)cat.res=r;else{cat.err=r.error;cat.res=null}render()}
+function catGo(d){catSearch(cat.page+d)}
+async function catPlay(i){const r=cat.res.results[i];const id='fs'+r.fs_id;
+  if(playing===id){await api('stop_preview');playing=null;render();return}
+  playing=id;render();const x=await api('catalog_preview',r.preview);if(!x.ok){toast(x.error);playing=null;render()}}
+async function catAdd(i){const r=cat.res.results[i];toast('Скачиваю…');const x=await api('catalog_add',r);
+  if(x.ok){r.in_library=true;toast('«'+r.name+'» в коллекции');await load()}else alert(x.error)}
+function ruleAdd(){const R=[...(S.settings.rules||[]),{pattern:'',label:'',tone:S.settings.default_tone}];setS('rules',R)}
+function ruleSet(i,k,v){const R=JSON.parse(JSON.stringify(S.settings.rules));R[i][k]=v;setS('rules',R)}
+function ruleDel(i){const R=[...S.settings.rules];R.splice(i,1);setS('rules',R)}
+function addRuleFor(id){const p=prompt('Номер или маска (например 7495* или 79101234567):');if(!p)return;const R=[...(S.settings.rules||[]),{pattern:p,label:'',tone:id}];setS('rules',R).then(()=>toast('Правило добавлено'))}
+
+// живой статус: звонок, конец превью
+async function poll(){
+  try{
+    const st=await api('get_status');
+    const r=st.ringing;const el=$('#ring');
+    if(r){el.classList.add('on');$('#ringWho').textContent=(r.test?'Тест: ':'')+((r.name?r.name+' ':'')+(r.number||'Входящий'));$('#ringTone').textContent=(r.muted?'без звука · ':r.quiet?'тихие часы · ':'')+'♪ '+r.tone+' · '+r.why}
+    else el.classList.remove('on');
+    if(playing&&!st.previewing&&!r){playing=null;render()}
+    const key=x=>JSON.stringify([x.mango,x.log,x.error,x.muted,x.quiet_now,x.update&&x.update.version,x.update_busy,x.update_progress,x.update_error]);
+    const changed=key(st)!==key(S.status);
+    S.status=st; if(changed)render();
+  }catch(e){}
+  setTimeout(poll,700);
+}
+window.addEventListener('pywebviewready',async()=>{await load();poll()});
+document.addEventListener('keydown',e=>{if(e.key==='Escape'&&playing){api('stop_preview');playing=null;render()}});
+</script>
+</body>
+</html>
