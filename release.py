@@ -103,15 +103,69 @@ def commit(msg):
     run("git", "push")
 
 
+# ---------------------------------------------------------------- Telegram-канал
+# Токен бота и id канала берутся из переменных окружения PEREZVON_TG_TOKEN и PEREZVON_TG_CHANNEL.
+# В репозиторий они не попадают: репозиторий публичный.
+def tg_caption(m, beta=False):
+    import html
+    notes = "\n".join(html.escape(x) for x in (m.get("notes") or "").splitlines() if x.strip())
+    head = f"🧪 <b>Тестовая версия {m['version']}</b>" if beta else f"🔔 <b>Новая версия {m['version']}</b>"
+    tail = ("Программа уже стоит? Она обновится сама: появится кнопка «Обновить»."
+            if not beta else "Придёт тем, у кого в Настройках выбраны «Тестовые» версии.")
+    return (f"{head}\n\n{notes}\n\n{tail}\n\nПервый раз? Скачай файл ниже и запусти. Если Windows предупредит "
+            "о неизвестном издателе: «Подробнее» → «Выполнить в любом случае».")[:1024]
+
+
+def tg_send(m, beta=False, dry=False):
+    import urllib.request
+    import uuid
+    cap = tg_caption(m, beta)
+    if dry:
+        print("---- пост в канал ----\n" + cap + "\n---- + файл Perezvon.exe ----")
+        return
+    import os
+    tok, chat = os.environ.get("PEREZVON_TG_TOKEN"), os.environ.get("PEREZVON_TG_CHANNEL")
+    if not tok or not chat:
+        print("Telegram: нет PEREZVON_TG_TOKEN / PEREZVON_TG_CHANNEL, пропускаю пост.")
+        return
+    exe = HERE / "release" / "Perezvon.exe"
+    data = exe.read_bytes() if exe.exists() else b""
+    if hashlib.sha256(data).hexdigest() != m.get("sha256"):
+        print("Скачиваю exe этой версии для поста…")
+        with urllib.request.urlopen(m["url"], timeout=120) as r:
+            data = r.read()
+    bnd = uuid.uuid4().hex
+    parts = []
+    for k, v in (("chat_id", chat), ("caption", cap), ("parse_mode", "HTML")):
+        parts.append(f'--{bnd}\r\nContent-Disposition: form-data; name="{k}"\r\n\r\n{v}\r\n'.encode())
+    parts.append(f'--{bnd}\r\nContent-Disposition: form-data; name="document"; filename="Perezvon.exe"\r\n'
+                 "Content-Type: application/octet-stream\r\n\r\n".encode() + data + b"\r\n")
+    parts.append(f"--{bnd}--\r\n".encode())
+    req = urllib.request.Request(f"https://api.telegram.org/bot{tok}/sendDocument", data=b"".join(parts),
+                                 headers={"Content-Type": f"multipart/form-data; boundary={bnd}"})
+    with urllib.request.urlopen(req, timeout=300) as r:
+        res = json.loads(r.read())
+    print("Telegram:", "опубликовано" if res.get("ok") else res)
+
+
 if __name__ == "__main__":
+    sys.stdout.reconfigure(encoding="utf-8", errors="replace")
     ap = argparse.ArgumentParser()
-    ap.add_argument("what", choices=["beta", "stable", "promote"])
+    ap.add_argument("what", choices=["beta", "stable", "promote", "announce"])
     ap.add_argument("--notes", default="")
     ap.add_argument("--notes-file")
     ap.add_argument("--no-build", action="store_true")
+    ap.add_argument("--no-tg", action="store_true", help="не публиковать в Telegram-канал")
+    ap.add_argument("--dry-run", action="store_true", help="announce: только показать текст поста")
     a = ap.parse_args()
     notes = Path(a.notes_file).read_text("utf-8") if a.notes_file else a.notes
-    if a.what == "promote":
+    if a.what == "announce":                     # опубликовать в канал текущую стабильную версию
+        tg_send(read_manifest("stable"), dry=a.dry_run)
+    elif a.what == "promote":
         promote()
+        if not a.no_tg:
+            tg_send(read_manifest("stable"))
     else:
         publish(a.what, notes.strip(), build=not a.no_build)
+        if not a.no_tg:
+            tg_send(read_manifest(a.what), beta=a.what == "beta")
