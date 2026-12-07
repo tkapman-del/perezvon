@@ -1,10 +1,10 @@
 {
-  "version": "1.2.0",
-  "url": "https://github.com/tkapman-del/perezvon/releases/download/v1.2.0/Perezvon.exe",
+  "version": "1.2.1",
+  "url": "https://github.com/tkapman-del/perezvon/releases/download/v1.2.1/SvoyRington.exe",
   "mirrors": [],
-  "size": 29488023,
-  "sha256": "094fd267487f03f091489156ebb6dac1c7d5cd5c5291d29fae98c78ee7b47204",
-  "notes": "- Мастер первого запуска: проверит Манго, поможет выбрать мелодию и проверить звук.\n- Обновления надёжнее: несколько зеркал. Если новая версия не запустится, программа сама вернёт прежнюю.\n- Тестовые версии: Настройки → «Какие версии получать».\n- Кнопка «Сообщить о проблеме»: собирает диагностику без номеров и имён.\n- Показывает, когда в Манго включён статус «Не беспокоить».",
-  "page": "https://github.com/tkapman-del/perezvon/releases/tag/v1.2.0",
-  "published": "2026-12-07T10:05:58+00:00"
+  "size": 29487288,
+  "sha256": "a2ad39735b03000fa262ed63bab0371f1ae01b8120eb8adb3cf13e4ce77a808b",
+  "notes": "Программа теперь называется «Свой рингтон». Настройки, мелодии и история остались на месте.",
+  "page": "https://github.com/tkapman-del/perezvon/releases/tag/v1.2.1",
+  "published": "2026-12-07T11:19:48+00:00"
 }
