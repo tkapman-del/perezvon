@@ -85,25 +85,32 @@ def download_and_install(info, progress=None):
         new.unlink(missing_ok=True)
         raise RuntimeError("Файл скачался с ошибкой. Попробуй ещё раз.")
 
-    bat = Path(tempfile.gettempdir()) / "perezvon_update.bat"
-    bat.write_text(
+    # Пока программа работает, exe занят, поэтому .bat раз в секунду пробует подменить файл
+    # (до 60 попыток), а потом запускает то, что получилось: новую версию или, если не вышло, старую.
+    script = (
         "@echo off\r\n"
-        "chcp 65001 >nul\r\n"
-        ":wait\r\n"
-        f'tasklist /FI "PID eq {os.getpid()}" 2>nul | find "{os.getpid()}" >nul && (timeout /t 1 /nobreak >nul & goto wait)\r\n'
         "set n=0\r\n"
         ":move\r\n"
-        f'move /y "{new}" "{exe}" >nul 2>&1 || (set /a n+=1 & timeout /t 1 /nobreak >nul & if %n% lss 20 goto move)\r\n'
+        "ping -n 2 127.0.0.1 >nul\r\n"
+        f'move /y "{new}" "{exe}" >nul 2>&1\r\n'
+        "if not errorlevel 1 goto run\r\n"
+        "set /a n+=1\r\n"
+        "if %n% lss 60 goto move\r\n"
+        ":run\r\n"
         f'start "" "{exe}"\r\n'
-        'del "%~f0"\r\n',
-        encoding="utf-8",
+        'del "%~f0"\r\n'
     )
+    bat = Path(tempfile.gettempdir()) / "perezvon_update.bat"
+    try:
+        bat.write_bytes(script.encode("oem"))        # cmd читает .bat в OEM-кодировке (пути с кириллицей)
+    except UnicodeEncodeError:
+        bat.write_bytes(("@chcp 65001 >nul\r\n" + script).encode("utf-8"))
     env = dict(os.environ)
     env["PYINSTALLER_RESET_ENVIRONMENT"] = "1"   # новый exe распакуется в свою папку, а не в нашу
     for k in list(env):
         if k.startswith("_PYI") or k == "_MEIPASS2":
             env.pop(k)
     subprocess.Popen(["cmd", "/c", str(bat)], env=env, cwd=str(exe.parent),
-                     creationflags=subprocess.CREATE_NO_WINDOW | subprocess.DETACHED_PROCESS,
+                     creationflags=subprocess.CREATE_NO_WINDOW | subprocess.CREATE_NEW_PROCESS_GROUP,
                      close_fds=True)
     return True
