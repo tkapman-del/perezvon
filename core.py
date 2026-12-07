@@ -1,4 +1,4 @@
-"""Ядро «Перезвона»: хранилище, плеер, наблюдатель за Манго, каталог Freesound."""
+"""Ядро «Свой рингтон»: хранилище, плеер, наблюдатель за Манго, каталог Freesound."""
 import array
 import logging
 import logging.handlers
@@ -18,8 +18,8 @@ from pathlib import Path
 import miniaudio
 import numpy as np
 
-APP = "Перезвон"
-VERSION = "1.2.0"
+APP = "Свой рингтон"
+VERSION = "1.2.1"
 DATA = Path(os.environ.get("APPDATA", Path.home())) / "Perezvon"
 TONES = DATA / "tones"
 MANGO_LOG = Path(os.environ.get("APPDATA", "")) / "Mango Telecom" / "M.TALKER" / "data" / "logs" / "mango-talker.log"
@@ -455,7 +455,7 @@ def mango_running():
 
 # ======================================================================= Catalog
 FS_API = "https://freesound.org/apiv2/search/text/"
-UA = {"User-Agent": f"Perezvon/{VERSION}"}
+UA = {"User-Agent": f"SvoyRington/{VERSION}"}
 LICENSES = {
     "creativecommons.org/publicdomain/zero": "CC0",
     "creativecommons.org/licenses/by-nc": "CC BY-NC",

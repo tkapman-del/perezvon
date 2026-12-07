@@ -28,7 +28,8 @@ import core
 REPO = "tkapman-del/perezvon"
 RELEASES_PAGE = f"https://github.com/{REPO}/releases"
 API_LATEST = f"https://api.github.com/repos/{REPO}/releases/latest"
-ASSET = "Perezvon.exe"
+ASSET = "SvoyRington.exe"
+ASSETS = (ASSET, "Perezvon.exe")
 DEFAULT_MANIFESTS = {
     ch: [f"https://raw.githubusercontent.com/{REPO}/main/update/{ch}.json",
          f"https://cdn.jsdelivr.net/gh/{REPO}@main/update/{ch}.json"]
@@ -82,7 +83,7 @@ def fetch_channel(channel, manifests=None):
 
 def _from_github_api():
     rel = _get_json(API_LATEST)
-    asset = next((a for a in rel.get("assets", []) if a.get("name") == ASSET), None)
+    asset = next((a for a in rel.get("assets", []) if a.get("name") in ASSETS), None)
     if not asset:
         raise RuntimeError("в релизе нет exe")
     digest = asset.get("digest") or ""
@@ -157,7 +158,7 @@ def _download(info, dest, progress):
 def download_and_install(info, progress=None):
     """Скачивает и запускает подмену. После успешного вызова программа должна выйти."""
     if not is_frozen():
-        raise RuntimeError("Обновлять сам себя умеет только собранный Perezvon.exe.")
+        raise RuntimeError("Обновлять сам себя умеет только собранный exe.")
     exe = Path(sys.executable).resolve()
     new = exe.with_name(exe.stem + ".new.exe")
     old = exe.with_name(exe.stem + ".old.exe")

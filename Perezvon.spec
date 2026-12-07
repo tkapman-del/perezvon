@@ -14,7 +14,7 @@ a = Analysis(
 pyz = PYZ(a.pure)
 exe = EXE(
     pyz, a.scripts, a.binaries, a.datas, [],
-    name='Perezvon',
+    name='SvoyRington',
     upx=True,
     console=False,
     icon=[os.path.join(here, 'icon.ico')],

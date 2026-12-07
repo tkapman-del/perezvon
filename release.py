@@ -51,10 +51,10 @@ def publish(channel, notes, build=True):
         sys.exit(f"Релиз {tag} уже есть. Подними VERSION в core.py.")
     if build:
         run("powershell", "-NoProfile", "-ExecutionPolicy", "Bypass", "-File", "build.ps1")
-    exe = HERE / "release" / "Perezvon.exe"
-    zipf = HERE / "release" / f"Perezvon-{ver}.zip"
+    exe = HERE / "release" / "SvoyRington.exe"
+    zipf = HERE / "release" / f"SvoyRington-{ver}.zip"
     data = exe.read_bytes()
-    args = ["gh", "release", "create", tag, str(exe), str(zipf), "--title", f"Перезвон {ver}",
+    args = ["gh", "release", "create", tag, str(exe), str(zipf), "--title", f"Свой рингтон {ver}",
             "--notes", notes or f"Версия {ver}"]
     if channel == "beta":
         args += ["--prerelease", "--latest=false"]
@@ -62,7 +62,7 @@ def publish(channel, notes, build=True):
     old = read_manifest(channel)
     m = {
         "version": ver,
-        "url": f"https://github.com/{updater.REPO}/releases/download/{tag}/Perezvon.exe",
+        "url": f"https://github.com/{updater.REPO}/releases/download/{tag}/SvoyRington.exe",
         "mirrors": [],
         "size": len(data),
         "sha256": hashlib.sha256(data).hexdigest(),
@@ -121,14 +121,14 @@ def tg_send(m, beta=False, dry=False):
     import uuid
     cap = tg_caption(m, beta)
     if dry:
-        print("---- пост в канал ----\n" + cap + "\n---- + файл Perezvon.exe ----")
+        print("---- пост в канал ----\n" + cap + "\n---- + файл SvoyRington.exe ----")
         return
     import os
     tok, chat = os.environ.get("PEREZVON_TG_TOKEN"), os.environ.get("PEREZVON_TG_CHANNEL")
     if not tok or not chat:
         print("Telegram: нет PEREZVON_TG_TOKEN / PEREZVON_TG_CHANNEL, пропускаю пост.")
         return
-    exe = HERE / "release" / "Perezvon.exe"
+    exe = HERE / "release" / "SvoyRington.exe"
     data = exe.read_bytes() if exe.exists() else b""
     if hashlib.sha256(data).hexdigest() != m.get("sha256"):
         print("Скачиваю exe этой версии для поста…")
@@ -138,7 +138,7 @@ def tg_send(m, beta=False, dry=False):
     parts = []
     for k, v in (("chat_id", chat), ("caption", cap), ("parse_mode", "HTML")):
         parts.append(f'--{bnd}\r\nContent-Disposition: form-data; name="{k}"\r\n\r\n{v}\r\n'.encode())
-    parts.append(f'--{bnd}\r\nContent-Disposition: form-data; name="document"; filename="Perezvon.exe"\r\n'
+    parts.append(f'--{bnd}\r\nContent-Disposition: form-data; name="document"; filename="SvoyRington.exe"\r\n'
                  "Content-Type: application/octet-stream\r\n\r\n".encode() + data + b"\r\n")
     parts.append(f"--{bnd}--\r\n".encode())
     req = urllib.request.Request(f"https://api.telegram.org/bot{tok}/sendDocument", data=b"".join(parts),

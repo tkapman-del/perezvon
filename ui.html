@@ -2,7 +2,7 @@
 <html lang="ru">
 <head>
 <meta charset="utf-8">
-<title>Перезвон</title>
+<title>Свой рингтон</title>
 <style>
 :root{
   --bg:#0f1115;--panel:#161922;--panel2:#1c2030;--line:#262b3b;--text:#e8eaf2;--mut:#8b91a7;
@@ -110,7 +110,7 @@ a{color:var(--acc2);cursor:pointer;text-decoration:none}
 <body>
 <div class="app">
   <aside>
-    <div class="brand"><div class="logo">🔔</div><div><b>Перезвон</b><small>рингтоны для Манго</small></div></div>
+    <div class="brand"><div class="logo">🔔</div><div><b>Свой рингтон</b><small>рингтоны для Манго</small></div></div>
     <nav id="nav">
       <button data-tab="lib" class="on">🎵 Мои рингтоны</button>
       <button data-tab="top">🏆 Рейтинг</button>
@@ -217,7 +217,7 @@ function viewLib(){
 }
 function hintMango(){
   if(S.settings.hint_done)return '';
-  return `<div class="hint"><b>Один раз:</b> в Манго открой <b>Настройки → Звук</b> и убавь <b>громкость звонка</b> до нуля — тогда будет звучать только «Перезвон». Сам звонок в Манго от этого не пропадёт. <a onclick="setS('hint_done',true)">Сделал, скрыть</a></div>`;
+  return `<div class="hint"><b>Один раз:</b> в Манго открой <b>Настройки → Звук</b> и убавь <b>громкость звонка</b> до нуля — тогда будет звучать только «Свой рингтон». Сам звонок в Манго от этого не пропадёт. <a onclick="setS('hint_done',true)">Сделал, скрыть</a></div>`;
 }
 function viewTop(){
   const rated=S.library.filter(t=>t.rating>0).sort((a,b)=>b.rating-a.rating||(b.plays||0)-(a.plays||0));
@@ -288,7 +288,7 @@ function viewRules(){
 }
 function viewHist(){
   const H=S.history;
-  return `<h1>История</h1><p class="sub">Входящие звонки, которые поймал «Перезвон», и какая мелодия играла.</p>
+  return `<h1>История</h1><p class="sub">Входящие звонки, которые поймал «Свой рингтон», и какая мелодия играла.</p>
   <div class="bar"><button class="btn sm danger" onclick="if(confirm('Очистить историю?'))act('clear_history')">Очистить</button></div>
   ${H.length?`<div class="card" style="padding:4px 8px"><table><tr><th>Когда</th><th>Кто</th><th>Мелодия</th><th>Почему</th><th>Звонил</th></tr>
   ${H.map(h=>`<tr><td>${esc(h.at.replace('T',' '))}</td><td>${esc(h.name||'')} ${esc(h.number)}</td><td>${esc(h.tone)}${h.muted?' <span class="badge">без звука</span>':''}</td><td class="tiny">${esc(h.why)}</td><td>${h.rang} с</td></tr>`).join('')}</table></div>`:'<div class="empty">Звонков пока не было.</div>'}`;
@@ -329,7 +329,7 @@ function viewSet(){
   <div class="field"><div class="lbl">Что-то не работает?</div><div class="bar" style="margin:0"><button class="btn" onclick="reportOpen()">🐞 Сообщить о проблеме</button><button class="btn ghost" onclick="wizOpen()">Пройти настройку заново</button></div></div>
   ${(s.links||{}).donate?`<div class="field"><div class="lbl">Нравится программа?</div><div><button class="btn" onclick="api('open_url','${esc(s.links.donate)}')">♥ Поддержать проект</button></div></div>`:''}
   </div>
-  <div class="card"><h3>Как это работает</h3><p class="tiny" style="margin:0">«Перезвон» не вмешивается в Манго: он читает журнал M.TALKER и, как только Манго начинает звонить, включает твою мелодию; когда трубку взяли или звонок сорвался — выключает. Работает в трее, памяти почти не ест. Закрытие окна не выключает программу — выход через иконку в трее.</p></div>`;
+  <div class="card"><h3>Как это работает</h3><p class="tiny" style="margin:0">«Свой рингтон» не вмешивается в Манго: он читает журнал M.TALKER и, как только Манго начинает звонить, включает твою мелодию; когда трубку взяли или звонок сорвался — выключает. Работает в трее, памяти почти не ест. Закрытие окна не выключает программу — выход через иконку в трее.</p></div>`;
 }
 
 function updBanner(){
@@ -395,7 +395,7 @@ function wizRender(){
   const i=W.info||{},n=4,dots='<div class="dots">'+Array.from({length:n},(_,k)=>`<i class="${k<=W.step?'on':''}"></i>`).join('')+'</div>';
   let h='';
   if(W.step===0){
-    h=`<h2>Привет! Настроим за минуту</h2><p>«Перезвон» будет играть твою мелодию, когда звонят в Манго Офис. Сначала проверю, что Манго на месте.</p>
+    h=`<h2>Привет! Настроим за минуту</h2><p>«Свой рингтон» будет играть твою мелодию, когда звонят в Манго Офис. Сначала проверю, что Манго на месте.</p>
     <div class="chk">${i.log?'<b class="ok">✓</b>':'<b class="bad">✕</b>'}<div>Журнал звонков M.TALKER ${i.log?'найден':'не найден'}</div></div>
     <div class="chk">${i.mango?'<b class="ok">✓</b>':'<b class="wt">!</b>'}<div>Манго Офис ${i.mango?'запущен'+(i.mango_version?` <span class="tiny">(${esc(i.mango_version)})</span>`:''):'сейчас не запущен'}</div></div>
     ${i.log?'':`<p style="margin-top:12px">Если Манго Офис (M.TALKER) установлен, запусти его и нажми «Проверить снова». Если журнал лежит в другом месте, укажи его вручную.</p>`}
@@ -409,8 +409,8 @@ function wizRender(){
   }else if(W.step===2){
     h=`<h2>Выключи мелодию Манго</h2><p>Чтобы не звенели обе сразу:</p>
     <ol class="steps"><li>В Манго открой <b>Настройки → Звук</b>.</li><li>Убавь <b>громкость звонка</b> до нуля.</li></ol>
-    <div class="warn">⚠️ После этого звонок слышно только через «Перезвон». Если программа закрыта, звонки будут беззвучными. Поэтому лучше запускать её вместе с Windows.</div>
-    <label class="chk" style="cursor:pointer"><input type="checkbox" class="sel" ${W.autostart?'checked':''} onchange="W.autostart=this.checked"> Запускать «Перезвон» вместе с Windows</label>
+    <div class="warn">⚠️ После этого звонок слышно только через «Свой рингтон». Если программа закрыта, звонки будут беззвучными. Поэтому лучше запускать её вместе с Windows.</div>
+    <label class="chk" style="cursor:pointer"><input type="checkbox" class="sel" ${W.autostart?'checked':''} onchange="W.autostart=this.checked"> Запускать «Свой рингтон» вместе с Windows</label>
     <div class="wfoot"><button class="btn ghost" onclick="wizGo(-1)">Назад</button><span class="sp"></span><button class="btn p" onclick="wizGo(1)">Сделал, дальше</button></div>`;
   }else{
     h=`<h2>Проверим звук</h2><p>Нажми «Тестовый звонок»: прозвучит выбранная мелодия, как при настоящем входящем.</p>

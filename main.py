@@ -1,4 +1,4 @@
-"""«Перезвон» — свои рингтоны для Манго Офис (M.TALKER)."""
+"""«Свой рингтон» — свои рингтоны для Манго Офис (M.TALKER)."""
 import json
 import os
 import random
@@ -198,7 +198,7 @@ class App:
                          "Пожалуйста, сообщи о проблеме в Настройках.", "Обновление откатилось")
         last = self.s.get("last_version")
         if last and last != core.VERSION and "--rollback" not in args:
-            self._notify(f"«Перезвон» обновлён до версии {core.VERSION}.")
+            self._notify(f"«Свой рингтон» обновлён до версии {core.VERSION}.")
         self.s["last_version"] = core.VERSION
         self.store.save()
 
@@ -281,7 +281,7 @@ class App:
         lp = Path(self._log_path())
         st = lp.stat() if lp.exists() else None
         lines = [
-            f"Перезвон {core.VERSION} ({'exe' if updater.is_frozen() else 'исходники'}), канал {self.s.get('update_channel')}",
+            f"Свой рингтон {core.VERSION} ({'exe' if updater.is_frozen() else 'исходники'}), канал {self.s.get('update_channel')}",
             f"Windows: {platform.platform()}",
             f"Папка программы: {anon(Path(sys.executable).parent)}",
             f"Манго запущен: {self._mango}; версия: {core.file_version(mexe) if mexe else '?'}; статус: {w.mango_status or '?'}",
@@ -521,8 +521,8 @@ class App:
         tones = [t for t in tones if t and os.path.exists(t["file"])]
         if not tones:
             return {"ok": False, "error": "Нечего экспортировать"}
-        res = self.window.create_file_dialog(webview.FileDialog.SAVE, save_filename="Подборка Перезвон.perezvon",
-                                             file_types=("Подборка Перезвона (*.perezvon)",))
+        res = self.window.create_file_dialog(webview.FileDialog.SAVE, save_filename="Моя подборка.perezvon",
+                                             file_types=("Подборка мелодий (*.perezvon)",))
         if not res:
             return {"ok": False}
         path = res if isinstance(res, str) else res[0]
@@ -540,7 +540,7 @@ class App:
     def import_pack(self, path=None):
         if not path:
             res = self.window.create_file_dialog(webview.FileDialog.OPEN,
-                                                 file_types=("Подборка Перезвона (*.perezvon;*.zip)",))
+                                                 file_types=("Подборка мелодий (*.perezvon;*.zip)",))
             if not res:
                 return {"ok": False}
             path = res[0]
@@ -621,7 +621,7 @@ class App:
             return time.time() < self.s.get("muted_until", 0)
 
         menu = Menu(
-            I("Открыть «Перезвон»", lambda: self.show(), default=True),
+            I("Открыть «Свой рингтон»", lambda: self.show(), default=True),
             I("Тестовый звонок", lambda: self.test_call()),
             I(lambda i: f"⬆ Обновить до {self.update['version']}" if self.update else "Обновить",
               lambda: threading.Thread(target=self._install_from_tray, daemon=True).start(),
@@ -727,7 +727,7 @@ def single_instance(app_ref):
         k32.CloseHandle(app_ref["_mutex"])
         time.sleep(0.5)
     if busy:
-        core.log.info("«Перезвон» уже запущен%s, передаю ему управление",
+        core.log.info("«Свой рингтон» уже запущен%s, передаю ему управление",
                       " (прежняя копия не закрылась за минуту)" if after_update else "")
     port_file = core.DATA / "instance.port"
     if busy:
@@ -781,7 +781,7 @@ def main():
         win.hide()
         if not getattr(app, "_told_tray", False):
             app._told_tray = True
-            app._notify("«Перезвон» работает в трее и ждёт звонков.")
+            app._notify("«Свой рингтон» работает в трее и ждёт звонков.")
         return False
 
     win.events.closing += on_closing
