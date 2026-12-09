@@ -18,6 +18,7 @@ sys.path.insert(0, str(Path(__file__).parent))
 import webview  # noqa: E402
 
 import core  # noqa: E402
+import mangomute  # noqa: E402
 import synth  # noqa: E402
 import updater  # noqa: E402
 
@@ -166,6 +167,8 @@ class App:
             if not test:
                 tone["plays"] = tone.get("plays", 0) + 1
                 self.store.save()
+                if self.s.get("mute_mango", True):
+                    mangomute.mute()
         label = " ".join(x for x in (who, number) if x) or "неизвестный номер"
         self._notify(f"{label}\n♪ {tone['name'] if tone else '—'}" + (" (без звука)" if muted else ""),
                      "Тестовый звонок" if test else "Входящий звонок")
@@ -173,6 +176,7 @@ class App:
     def stop_ring(self):
         self.ring.stop()
         self.ring2.stop()
+        mangomute.unmute()
         if self.ringing:
             r = self.ringing
             if not r.get("test"):
@@ -185,6 +189,8 @@ class App:
     def _after_start(self):
         """Вызывается, когда окно поднялось."""
         updater.cleanup()
+        mangomute.unmute()                 # если в прошлый раз упали посреди звонка
+        self._guard = mangomute.start_guard()
         args = sys.argv[1:]
         if "--updated" in args:
             updater.mark_started()
@@ -644,6 +650,7 @@ class App:
 
     def quit(self):
         self.quitting = True
+        mangomute.unmute()
         self.ring.stop(True)
         self.ring2.stop(True)
         self.preview_player.stop(True)
@@ -764,6 +771,10 @@ def single_instance(app_ref):
 
 def main():
     core.setup_logging()
+    mangomute.FLAG = str(core.DATA / "mango_muted")
+    if "--mute-guard" in sys.argv:
+        mangomute.guard_main(int(sys.argv[sys.argv.index("--mute-guard") + 1]))
+        return
     core.log.info("старт %s, аргументы: %s", core.VERSION, " ".join(a for a in sys.argv[1:] if a.startswith("--")))
     ref = {}
     single_instance(ref)

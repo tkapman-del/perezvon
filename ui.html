@@ -216,7 +216,7 @@ function viewLib(){
   <div class="list">${L.map(t=>toneRow(t)).join('')||'<div class="empty">Пусто</div>'}</div>`;
 }
 function hintMango(){
-  if(S.settings.hint_done)return '';
+  if(S.settings.hint_done||S.settings.mute_mango!==false)return '';
   return `<div class="hint"><b>Один раз:</b> в Манго открой <b>Настройки → Звук</b> и убавь <b>громкость звонка</b> до нуля — тогда будет звучать только «Свой рингтон». Сам звонок в Манго от этого не пропадёт. <a onclick="setS('hint_done',true)">Сделал, скрыть</a></div>`;
 }
 function viewTop(){
@@ -302,6 +302,7 @@ function viewSet(){
   return `<h1>Настройки</h1><p class="sub">Версия ${S.version}. Данные лежат в %APPDATA%\\Perezvon — <a onclick="api('open_folder')">открыть папку</a>.</p>
   <div class="card"><h3>Звонок</h3>
   <div class="field"><div class="lbl">Рингтоны включены</div>${sw('enabled')}</div>
+  <div class="field"><div class="lbl">Глушить звонок Манго<small>только пока играет твоя мелодия; трубку взял — звук Манго вернулся</small></div>${sw('mute_mango')}</div>
   <div class="field"><div class="lbl">Режим</div>${modeSeg()}</div>
   <div class="field"><div class="lbl">Громкость</div>${range('volume',0,100,'%')}</div>
   <div class="field"><div class="lbl">Плавное нарастание<small>сек от тихого к полной громкости</small></div>${range('fade_in',0,20,'с')}</div>
@@ -407,11 +408,10 @@ function wizRender(){
     ${list.map(t=>`<div class="pick ${W.tone===t.id?'on':''}" onclick="wizPick('${t.id}')"><button class="btn sm" onclick="event.stopPropagation();wizPlay('${t.id}')">${playing===t.id?'■':'▶'}</button><div class="n"><b>${esc(t.name)}</b><small>${esc(t.desc||'')}</small></div>${W.tone===t.id?'<b style="color:var(--acc)">✓</b>':''}</div>`).join('')}
     <div class="wfoot"><button class="btn ghost" onclick="wizGo(-1)">Назад</button><span class="sp"></span><button class="btn p" onclick="wizGo(1)">Дальше</button></div>`;
   }else if(W.step===2){
-    h=`<h2>Выключи мелодию Манго</h2><p>Чтобы не звенели обе сразу:</p>
-    <ol class="steps"><li>В Манго открой <b>Настройки → Звук</b>.</li><li>Убавь <b>громкость звонка</b> до нуля.</li></ol>
-    <div class="warn">⚠️ После этого звонок слышно только через «Свой рингтон». Если программа закрыта, звонки будут беззвучными. Поэтому лучше запускать её вместе с Windows.</div>
+    h=`<h2>А что с мелодией Манго?</h2><p>Ничего не нужно настраивать. Когда звонят, «Свой рингтон» включает твою мелодию и приглушает Манго. Возьмёшь трубку — звук Манго сразу вернётся, разговор будет слышно как обычно.</p>
+    <p class="tiny">Если программа закрыта, Манго звонит своей мелодией, так что звонок ты не пропустишь. Если ты раньше убавлял в Манго громкость звонка до нуля, верни её: <b>Настройки → Звук</b>.</p>
     <label class="chk" style="cursor:pointer"><input type="checkbox" class="sel" ${W.autostart?'checked':''} onchange="W.autostart=this.checked"> Запускать «Свой рингтон» вместе с Windows</label>
-    <div class="wfoot"><button class="btn ghost" onclick="wizGo(-1)">Назад</button><span class="sp"></span><button class="btn p" onclick="wizGo(1)">Сделал, дальше</button></div>`;
+    <div class="wfoot"><button class="btn ghost" onclick="wizGo(-1)">Назад</button><span class="sp"></span><button class="btn p" onclick="wizGo(1)">Дальше</button></div>`;
   }else{
     h=`<h2>Проверим звук</h2><p>Нажми «Тестовый звонок»: прозвучит выбранная мелодия, как при настоящем входящем.</p>
     <div style="text-align:center;margin:18px 0"><button class="btn p" style="font-size:15px;padding:11px 22px" onclick="wizTest()">📞 Тестовый звонок</button></div>

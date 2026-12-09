@@ -1,0 +1,154 @@
+"""Глушит звук Манго средствами Windows (микшер громкости), пока звучит наш рингтон.
+
+У M.TALKER одна аудиосессия на всё: и рингтон, и разговор. Поэтому глушим только
+на время звонка и включаем обратно при ответе или сбросе. Чтобы Манго не осталась
+немой, если программа упадёт посреди звонка:
+  * при запуске программы звук Манго всегда включается;
+  * сторож (тот же exe с --mute-guard) ждёт завершения программы и включает звук;
+  * глушение снимается само через MAX_SEC, что бы ни случилось.
+"""
+import os
+import sys
+import threading
+import time
+
+from core import log
+
+MANGO_EXE = {"mango-talker.exe"}
+MAX_SEC = 120
+FLAG = None  # путь к файлу-флагу «Манго заглушена», задаётся из main
+
+_lock = threading.Lock()
+_timer = None
+muted = False
+
+
+def _com_init():
+    import comtypes
+    try:
+        comtypes.CoInitializeEx(comtypes.COINIT_MULTITHREADED)
+    except OSError:
+        pass  # уже инициализирован в этом потоке
+
+
+def _mango_volumes():
+    """ISimpleAudioVolume всех сессий Манго на всех активных устройствах вывода."""
+    _com_init()
+    import psutil
+    from comtypes import CLSCTX_ALL
+    from pycaw.pycaw import AudioUtilities, IAudioSessionManager2, IAudioSessionControl2, ISimpleAudioVolume
+    pids = {p.pid for p in psutil.process_iter(["name"]) if (p.info["name"] or "").lower() in MANGO_EXE}
+    if not pids:
+        return []
+    out = []
+    enum = AudioUtilities.GetDeviceEnumerator()
+    coll = enum.EnumAudioEndpoints(0, 1)  # eRender, DEVICE_STATE_ACTIVE
+    for i in range(coll.GetCount()):
+        try:
+            mgr = coll.Item(i).Activate(IAudioSessionManager2._iid_, CLSCTX_ALL, None)
+            mgr = mgr.QueryInterface(IAudioSessionManager2)
+            se = mgr.GetSessionEnumerator()
+            for j in range(se.GetCount()):
+                c2 = se.GetSession(j).QueryInterface(IAudioSessionControl2)
+                if c2.GetProcessId() in pids:
+                    out.append(c2.QueryInterface(ISimpleAudioVolume))
+        except Exception as e:  # noqa
+            log.debug("устройство %s пропущено: %s", i, e)
+    return out
+
+
+def _set(on):
+    n = 0
+    for v in _mango_volumes():
+        try:
+            v.SetMute(1 if on else 0, None)
+            n += 1
+        except Exception as e:  # noqa
+            log.warning("не удалось %s звук Манго: %s", "выключить" if on else "включить", e)
+    return n
+
+
+def mute():
+    """Глушит Манго на время звонка. Возвращает число заглушённых сессий."""
+    global muted, _timer
+    with _lock:
+        try:
+            n = _set(True)
+        except Exception as e:  # noqa
+            log.warning("глушение Манго не удалось: %s", e)
+            return 0
+        if n:
+            muted = True
+            _write_flag(True)
+            if _timer:
+                _timer.cancel()
+            _timer = threading.Timer(MAX_SEC, unmute)
+            _timer.daemon = True
+            _timer.start()
+        log.info("звук Манго выключен (сессий: %s)", n)
+        return n
+
+
+def unmute(force=False):
+    """Возвращает звук Манго. force: даже если мы его не глушили (при запуске)."""
+    global muted, _timer
+    with _lock:
+        if _timer:
+            _timer.cancel()
+            _timer = None
+        if not (muted or force or _flag_set()):
+            return 0
+        try:
+            n = _set(False)
+        except Exception as e:  # noqa
+            log.warning("не удалось вернуть звук Манго: %s", e)
+            return 0
+        muted = False
+        _write_flag(False)
+        log.info("звук Манго включён (сессий: %s)", n)
+        return n
+
+
+def _flag_set():
+    return bool(FLAG) and os.path.exists(FLAG)
+
+
+def _write_flag(on):
+    if not FLAG:
+        return
+    try:
+        if on:
+            open(FLAG, "w").close()
+        elif os.path.exists(FLAG):
+            os.remove(FLAG)
+    except OSError:
+        pass
+
+
+def start_guard():
+    """Запускает сторожа: отдельный процесс, который вернёт звук Манго, если мы упадём."""
+    import subprocess
+    if getattr(sys, "frozen", False):
+        cmd = [sys.executable, "--mute-guard", str(os.getpid())]
+    else:
+        cmd = [sys.executable, os.path.abspath(sys.argv[0]), "--mute-guard", str(os.getpid())]
+    env = dict(os.environ, PYINSTALLER_RESET_ENVIRONMENT="1")
+    try:
+        return subprocess.Popen(cmd, env=env, creationflags=0x08000000 | 0x00000200,  # NO_WINDOW | NEW_GROUP
+                                close_fds=True)
+    except Exception as e:  # noqa
+        log.warning("сторож звука Манго не запустился: %s", e)
+
+
+def guard_main(pid):
+    """Режим сторожа: ждём, пока программа завершится, и если Манго осталась заглушённой, включаем её."""
+    import psutil
+    try:
+        psutil.Process(pid).wait()
+    except psutil.NoSuchProcess:
+        pass
+    except Exception:  # noqa
+        while psutil.pid_exists(pid):
+            time.sleep(2)
+    if _flag_set():
+        unmute(force=True)
