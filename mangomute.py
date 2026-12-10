@@ -23,12 +23,50 @@ _timer = None
 muted = False
 
 
+class _Worker(threading.Thread):
+    """Вся работа с COM идёт в одном своём потоке. В потоке звонка COM уже
+    инициализирует плеер (в своём режиме), и comtypes там падает с RPC_E_CHANGED_MODE."""
+
+    def __init__(self):
+        super().__init__(daemon=True, name="mango-mute")
+        import queue
+        self.q = queue.Queue()
+        self.start()
+
+    def run(self):
+        import comtypes  # noqa: F401  импорт инициализирует COM в этом, чистом потоке
+        while True:
+            fn, box, done = self.q.get()
+            try:
+                box.append(fn())
+            except BaseException as e:  # noqa
+                box.append(e)
+            done.set()
+
+    def call(self, fn, timeout=5):
+        box, done = [], threading.Event()
+        self.q.put((fn, box, done))
+        if not done.wait(timeout):
+            raise TimeoutError("микшер Windows не ответил")
+        if isinstance(box[0], BaseException):
+            raise box[0]
+        return box[0]
+
+
+_worker = None
+_wlock = threading.Lock()
+
+
+def _in_worker(fn):
+    global _worker
+    with _wlock:
+        if _worker is None:
+            _worker = _Worker()
+    return _worker.call(fn)
+
+
 def _com_init():
-    import comtypes
-    try:
-        comtypes.CoInitializeEx(comtypes.COINIT_MULTITHREADED)
-    except OSError:
-        pass  # уже инициализирован в этом потоке
+    pass  # COM инициализирован в потоке _Worker
 
 
 def _mango_volumes():
@@ -58,6 +96,10 @@ def _mango_volumes():
 
 
 def _set(on):
+    return _in_worker(lambda: _set_here(on))
+
+
+def _set_here(on):
     n = 0
     for v in _mango_volumes():
         try:
