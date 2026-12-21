@@ -19,7 +19,7 @@ import miniaudio
 import numpy as np
 
 APP = "Свой рингтон"
-VERSION = "1.3.0"
+VERSION = "1.3.1"
 DATA = Path(os.environ.get("APPDATA", Path.home())) / "Perezvon"
 TONES = DATA / "tones"
 MANGO_LOG = Path(os.environ.get("APPDATA", "")) / "Mango Telecom" / "M.TALKER" / "data" / "logs" / "mango-talker.log"
@@ -53,7 +53,8 @@ DEFAULT_SETTINGS = {
     "skip_version": "",          # версия, которая не запустилась и была откачена
     "links": {},                 # ссылки поддержки/донатов (приходят из манифеста)
     "last_version": "",
-    "mute_mango": True,          # глушить звонок Манго, пока играет наша мелодия
+    "mute_mango": True,
+    "mango_gap": 2.5,            # сколько секунд тишины Манго считать «глазиком» (подстраивается сам)          # глушить звонок Манго, пока играет наша мелодия
     "onboarded": False,          # мастер первого запуска пройден
 }
 

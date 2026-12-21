@@ -194,3 +194,80 @@ def guard_main(pid):
             time.sleep(2)
     if _flag_set():
         unmute(force=True)
+
+
+# ---------------------------------------------------------------- «глазик» в Манго
+# Манго пишет журнал пачками по 4–8 КБ, поэтому строка о нажатом «глазике» может дойти
+# до нас через десятки секунд. Зато по индикатору уровня видно сразу: Манго перестала
+# подавать звук рингтона. Индикатор сессии показывает сигнал до нашего глушения.
+
+def _peak_here(meters):
+    return max((m.GetPeakValue() for m in meters), default=None)
+
+
+class MangoLevel:
+    """Читает уровень звука Манго. Список сессий обновляется раз в 2 секунды."""
+
+    def __init__(self):
+        self.meters, self.at = [], 0.0
+
+    def _refresh(self):
+        from pycaw.pycaw import IAudioMeterInformation
+        self.meters = [v.QueryInterface(IAudioMeterInformation) for v in _mango_volumes()]
+        self.at = time.time()
+
+    def peak(self):
+        def f():
+            if time.time() - self.at > 2:
+                self._refresh()
+            return _peak_here(self.meters)
+        return _in_worker(f)
+
+
+class EyeDetector:
+    """Решает по уровню звука Манго, замолчала ли она посреди звонка.
+
+    feed(t, peak) возвращает "stop", когда Манго молчит дольше порога после того, как
+    звучала, и "resume", если звук вернулся вскоре после stop (значит, это была пауза
+    в самой мелодии; порог увеличивается и запоминается)."""
+
+    LOUD = 0.01
+    RESUME_WITHIN = 8.0
+
+    def __init__(self, threshold=2.5):
+        self.threshold = threshold
+        self.heard = False
+        self.silent_since = None
+        self.stopped_at = None
+        self.gaps = []          # паузы в мелодии Манго, для лога
+        self.learned = None     # новый порог, если узнали более длинную паузу
+        self.done = False
+
+    def feed(self, t, peak):
+        if self.done or peak is None:
+            return None
+        if peak > self.LOUD:
+            act = None
+            if self.silent_since is not None and self.heard:
+                gap = t - self.silent_since
+                self.gaps.append(round(gap, 2))
+                if self.stopped_at is not None:
+                    if t - self.stopped_at <= self.RESUME_WITHIN:
+                        self.learned = round(min(10.0, max(self.threshold, gap + 1.0)), 1)
+                        self.threshold = self.learned
+                        act = "resume"
+                    else:
+                        self.done = True   # вероятно, уже разговор: больше не вмешиваемся
+                        return None
+                    self.stopped_at = None
+            self.heard = True
+            self.silent_since = None
+            return act
+        if not self.heard:
+            return None
+        if self.silent_since is None:
+            self.silent_since = t
+        if self.stopped_at is None and t - self.silent_since >= self.threshold:
+            self.stopped_at = t
+            return "stop"
+        return None

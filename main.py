@@ -156,22 +156,56 @@ class App:
                         "muted": muted, "quiet": quiet, "test": test}
         self.ring_started = time.time()
         if tone and not muted:
-            for pl, dev in ((self.ring, self.s["device"]), (self.ring2, self.s.get("device2"))):
-                if pl is self.ring2 and not dev:
-                    continue
-                try:
-                    pl.play(tone["file"], vol, loop=True, fade_in=self.s["fade_in"],
-                            start_volume=self.s["start_volume"] / 100, device=dev, max_sec=self.s["max_ring"])
-                except Exception as e:
-                    core.log.exception("не удалось проиграть мелодию")
+            self._play_tone(tone["file"], vol)
             if not test:
                 tone["plays"] = tone.get("plays", 0) + 1
                 self.store.save()
                 if self.s.get("mute_mango", True):
                     mangomute.mute()
+                    threading.Thread(target=self._watch_eye, args=(self.ringing, tone["file"], vol),
+                                     daemon=True).start()
         label = " ".join(x for x in (who, number) if x) or "неизвестный номер"
         self._notify(f"{label}\n♪ {tone['name'] if tone else '—'}" + (" (без звука)" if muted else ""),
                      "Тестовый звонок" if test else "Входящий звонок")
+
+    def _play_tone(self, file, vol, fade=True):
+        for pl, dev in ((self.ring, self.s["device"]), (self.ring2, self.s.get("device2"))):
+            if pl is self.ring2 and not dev:
+                continue
+            try:
+                pl.play(file, vol, loop=True, fade_in=self.s["fade_in"] if fade else 0,
+                        start_volume=self.s["start_volume"] / 100 if fade else 1.0, device=dev,
+                        max_sec=self.s["max_ring"])
+            except Exception:  # noqa
+                core.log.exception("не удалось проиграть мелодию")
+
+    def _watch_eye(self, call, file, vol):
+        """Глазик в Манго: журнал приходит с опозданием, поэтому слушаем, не замолчала ли Манго."""
+        det = mangomute.EyeDetector(float(self.s.get("mango_gap", 2.5)))
+        level = mangomute.MangoLevel()
+        t0 = time.time()
+        try:
+            while self.ringing is call and time.time() - t0 < self.s["max_ring"] + 5:
+                act = det.feed(time.time(), level.peak())
+                if act == "stop":
+                    core.log.info("Манго замолчала посреди звонка (глазик?), останавливаю мелодию")
+                    self.ring.stop()
+                    self.ring2.stop()
+                    mangomute.unmute()
+                    call["ignored"] = True
+                elif act == "resume" and self.ringing is call:
+                    core.log.info("это была пауза в мелодии Манго, продолжаю; порог теперь %s с", det.threshold)
+                    call["ignored"] = False
+                    mangomute.mute()
+                    self._play_tone(file, vol, fade=False)
+                time.sleep(0.1)
+        except Exception as e:  # noqa
+            core.log.warning("слежение за звуком Манго прервано: %s", e)
+        core.log.info("звук Манго за звонок: %s, паузы %s, порог %s с",
+                      "был" if det.heard else "не было", det.gaps[:10], det.threshold)
+        if det.learned and det.learned != self.s.get("mango_gap"):
+            self.s["mango_gap"] = det.learned
+            self.store.save()
 
     def stop_ring(self):
         self.ring.stop()
