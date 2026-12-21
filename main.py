@@ -40,6 +40,7 @@ class App:
         self.tray = None
         self.ringing = None          # info о текущем звонке
         self.ring_started = 0
+        self._click = None           # слежение за кликами по окошку Манго
         self.start_hidden = start_hidden
         self.quitting = False
         self.watcher = core.MangoWatcher(self._log_path, self.on_event)
@@ -160,6 +161,7 @@ class App:
             if not test:
                 tone["plays"] = tone.get("plays", 0) + 1
                 self.store.save()
+                self._watch_clicks(self.ringing)
                 if self.s.get("mute_mango", True):
                     mangomute.mute()
                     threading.Thread(target=self._watch_eye, args=(self.ringing, tone["file"], vol),
@@ -178,6 +180,23 @@ class App:
                         max_sec=self.s["max_ring"])
             except Exception:  # noqa
                 core.log.exception("не удалось проиграть мелодию")
+
+    def _watch_clicks(self, call):
+        """Клик по окошку звонка Манго (глазик, принять, отклонить) — мелодия молкнет сразу."""
+        def hit():
+            if self.ringing is call:
+                core.log.info("клик по окошку звонка Манго через %.1f с, останавливаю мелодию",
+                              time.time() - self.ring_started)
+                self.ring.stop()
+                self.ring2.stop()
+                mangomute.unmute()
+                call["ignored"] = True
+        try:
+            if self._click:
+                self._click.stop()
+            self._click = mangomute.ClickWatch(hit, max_sec=self.s["max_ring"] + 10)
+        except Exception as e:  # noqa
+            core.log.warning("слежение за кликами по Манго не запустилось: %s", e)
 
     def _watch_eye(self, call, file, vol):
         """Глазик в Манго: журнал приходит с опозданием, поэтому слушаем, не замолчала ли Манго."""
@@ -221,6 +240,9 @@ class App:
         self.ring.stop()
         self.ring2.stop()
         mangomute.unmute()
+        if self._click:
+            self._click.stop()
+            self._click = None
         if self.ringing:
             r = self.ringing
             if not r.get("test"):

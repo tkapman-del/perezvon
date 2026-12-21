@@ -308,3 +308,103 @@ def popup_windows():
         return True
     u.EnumWindows(cb, 0)
     return out
+
+
+# ---------------------------------------------------------------- клик по окошку звонка Манго
+POPUP_CLASS = "ToolSaveBits"     # у всплывашки входящего Манго класс вида Qt683QWindowToolSaveBits
+
+
+def is_mango_popup(hwnd, pids=None):
+    """Окно (или его корень) — всплывашка звонка Манго?"""
+    import ctypes
+    import ctypes.wintypes as wt
+    u = ctypes.windll.user32
+    u.GetAncestor.argtypes = (wt.HWND, wt.UINT)
+    u.GetAncestor.restype = wt.HWND
+    root = u.GetAncestor(hwnd, 2) or hwnd            # GA_ROOT
+    c = ctypes.create_unicode_buffer(128)
+    u.GetClassNameW(root, c, 128)
+    if POPUP_CLASS not in c.value:
+        return False
+    pid = wt.DWORD()
+    u.GetWindowThreadProcessId(root, ctypes.byref(pid))
+    if pids is None:
+        global _pids, _pids_at
+        if time.time() - _pids_at > 10 or pid.value not in _pids:
+            import psutil
+            try:
+                _pids = {p.pid for p in psutil.process_iter(["name"])
+                         if (p.info["name"] or "").lower() == "mango-talker.exe"}
+            except Exception:  # noqa
+                pass
+            _pids_at = time.time()
+        pids = _pids
+    return pid.value in pids
+
+
+class ClickWatch:
+    """Пока звонит: ловит клик мыши по всплывашке звонка Манго и сразу зовёт on_click.
+    Любая кнопка там (принять, отклонить, глазик) означает, что нашей мелодии пора замолчать."""
+
+    def __init__(self, on_click, max_sec=180, pids=None):
+        self.on_click = on_click
+        self.max_sec = max_sec
+        self.pids = pids
+        self.tid = None
+        self.fired = False
+        self._ready = threading.Event()
+        self.th = threading.Thread(target=self._run, name="mango-clicks", daemon=True)
+        self.th.start()
+        self._ready.wait(2)
+
+    def _run(self):
+        import ctypes
+        import ctypes.wintypes as wt
+        u, k = ctypes.windll.user32, ctypes.windll.kernel32
+        self.tid = k.GetCurrentThreadId()
+
+        class MSLL(ctypes.Structure):
+            _fields_ = [("pt", wt.POINT), ("mouseData", wt.DWORD), ("flags", wt.DWORD),
+                        ("time", wt.DWORD), ("extra", ctypes.c_void_p)]
+        PROC = ctypes.WINFUNCTYPE(ctypes.c_ssize_t, ctypes.c_int, wt.WPARAM, wt.LPARAM)
+        u.CallNextHookEx.argtypes = (ctypes.c_void_p, ctypes.c_int, wt.WPARAM, wt.LPARAM)
+        u.CallNextHookEx.restype = ctypes.c_ssize_t
+        u.SetWindowsHookExW.argtypes = (ctypes.c_int, PROC, ctypes.c_void_p, wt.DWORD)
+        u.SetWindowsHookExW.restype = ctypes.c_void_p
+        u.WindowFromPoint.argtypes = (wt.POINT,)
+        u.WindowFromPoint.restype = wt.HWND
+
+        def proc(code, wp, lp):
+            if code == 0 and wp in (0x0201, 0x0204) and not self.fired:   # левая / правая кнопка
+                try:
+                    pt = ctypes.cast(lp, ctypes.POINTER(MSLL)).contents.pt
+                    h = u.WindowFromPoint(pt)
+                    if h and is_mango_popup(h, self.pids):
+                        self.fired = True
+                        threading.Thread(target=self.on_click, daemon=True).start()
+                except Exception as e:  # noqa
+                    log.warning("клик по Манго: %s", e)
+            return u.CallNextHookEx(None, code, wp, lp)
+        self._proc = PROC(proc)
+        k.GetModuleHandleW.argtypes = (wt.LPCWSTR,)
+        k.GetModuleHandleW.restype = ctypes.c_void_p
+        hook = u.SetWindowsHookExW(14, self._proc, k.GetModuleHandleW(None), 0)   # WH_MOUSE_LL
+        if not hook:
+            log.warning("не удалось следить за кликами по Манго (%s)", k.GetLastError())
+            self._ready.set()
+            return
+        timer = threading.Timer(self.max_sec, self.stop)
+        timer.daemon = True
+        timer.start()
+        self._ready.set()
+        msg = wt.MSG()
+        while u.GetMessageW(ctypes.byref(msg), None, 0, 0) > 0:
+            pass
+        timer.cancel()
+        u.UnhookWindowsHookEx(ctypes.c_void_p(hook))
+
+    def stop(self):
+        if self.tid:
+            import ctypes
+            ctypes.windll.user32.PostThreadMessageW(self.tid, 0x0012, 0, 0)   # WM_QUIT
+            self.tid = None
