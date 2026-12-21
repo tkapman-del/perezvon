@@ -184,8 +184,18 @@ class App:
         det = mangomute.EyeDetector(float(self.s.get("mango_gap", 2.5)))
         level = mangomute.MangoLevel()
         t0 = time.time()
+        wins = None
         try:
             while self.ringing is call and time.time() - t0 < self.s["max_ring"] + 5:
+                try:
+                    w = mangomute.popup_windows()
+                    if w != wins:
+                        core.log.info("окна Манго (+%.1f с): %s", time.time() - t0,
+                                      {h: v for h, v in w.items() if (wins or {}).get(h) != v}
+                                      or "закрыты: %s" % [h for h in (wins or {}) if h not in w])
+                        wins = w
+                except Exception as e:  # noqa
+                    core.log.warning("окна Манго: %s", e)
                 act = det.feed(time.time(), level.peak())
                 if act == "stop":
                     core.log.info("Манго замолчала посреди звонка (глазик?), останавливаю мелодию")

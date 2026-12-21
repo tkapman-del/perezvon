@@ -271,3 +271,40 @@ class EyeDetector:
             self.stopped_at = t
             return "stop"
         return None
+
+
+# ---------------------------------------------------------------- окна Манго (для разбора глазика)
+_pids, _pids_at = set(), 0.0
+
+
+def popup_windows():
+    """Небольшие окна Манго (всплывашка звонка): {hwnd: (видно, ширина, высота, x, y)}."""
+    import ctypes
+    import ctypes.wintypes as wt
+    import psutil
+    u = ctypes.windll.user32
+    global _pids, _pids_at
+    if time.time() - _pids_at > 10:
+        try:
+            _pids = {p.pid for p in psutil.process_iter(["name"])
+                     if (p.info["name"] or "").lower() == "mango-talker.exe"}
+        except Exception:  # noqa
+            _pids = set()
+        _pids_at = time.time()
+    pids = _pids
+    out = {}
+
+    @ctypes.WINFUNCTYPE(ctypes.c_bool, wt.HWND, wt.LPARAM)
+    def cb(h, _l):
+        pid = wt.DWORD()
+        u.GetWindowThreadProcessId(h, ctypes.byref(pid))
+        if pid.value in pids:
+            c = ctypes.create_unicode_buffer(128)
+            u.GetClassNameW(h, c, 128)
+            if c.value.startswith("Qt") and "ToolSaveBits" in c.value:
+                r = wt.RECT()
+                u.GetWindowRect(h, ctypes.byref(r))
+                out[h] = (bool(u.IsWindowVisible(h)), r.right - r.left, r.bottom - r.top, r.left, r.top)
+        return True
+    u.EnumWindows(cb, 0)
+    return out

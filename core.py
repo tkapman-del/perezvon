@@ -19,7 +19,7 @@ import miniaudio
 import numpy as np
 
 APP = "Свой рингтон"
-VERSION = "1.3.1"
+VERSION = "1.3.2"
 DATA = Path(os.environ.get("APPDATA", Path.home())) / "Perezvon"
 TONES = DATA / "tones"
 MANGO_LOG = Path(os.environ.get("APPDATA", "")) / "Mango Telecom" / "M.TALKER" / "data" / "logs" / "mango-talker.log"
