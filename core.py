@@ -7,6 +7,7 @@ import copy
 import json
 import os
 import re
+import ssl
 import threading
 import time
 import urllib.parse
@@ -15,11 +16,12 @@ import uuid
 from datetime import datetime
 from pathlib import Path
 
+import certifi
 import miniaudio
 import numpy as np
 
 APP = "Свой рингтон"
-VERSION = "1.3.3"
+VERSION = "1.3.4"
 DATA = Path(os.environ.get("APPDATA", Path.home())) / "Perezvon"
 TONES = DATA / "tones"
 MANGO_LOG = Path(os.environ.get("APPDATA", "")) / "Mango Telecom" / "M.TALKER" / "data" / "logs" / "mango-talker.log"
@@ -512,6 +514,24 @@ def freesound_search(key, query, sort="rating_desc", max_dur=30, min_votes=0, pa
     return {"count": data.get("count", 0), "results": out, "next": bool(data.get("next"))}
 
 
+def ssl_context():
+    """Корни Windows + набор certifi. Windows докачивает корни по мере надобности, и Python видит только
+    уже скачанные: на части компьютеров нет корня, которым подписан github.com."""
+    ctx = ssl.create_default_context()
+    ctx.load_verify_locations(cafile=certifi.where())
+    return ctx
+
+
+def setup_https():
+    """Все urlopen программы пойдут с этим контекстом."""
+    try:
+        ctx = ssl_context()
+    except Exception as e:  # noqa
+        log.warning("набор сертификатов не загрузился, остаются только корни Windows: %s", e)
+        return
+    urllib.request.install_opener(urllib.request.build_opener(urllib.request.HTTPSHandler(context=ctx)))
+
+
 def download(url, dest):
     req = urllib.request.Request(url, headers=UA)
     with urllib.request.urlopen(req, timeout=30) as r, open(dest, "wb") as f:
@@ -521,3 +541,6 @@ def download(url, dest):
                 break
             f.write(b)
     return dest
+
+
+setup_https()

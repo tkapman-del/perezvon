@@ -44,6 +44,22 @@ def write_manifest(ch, m):
     manifest_path(ch).write_text(json.dumps(m, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
 
 
+def push_mirror(ver, exe):
+    """Копия exe на raw.githubusercontent.com: у него другой корневой сертификат, чем у github.com, и
+    версии до 1.3.4 скачают файл оттуда, если github.com у них не проходит проверку.
+    Файл лежит в отдельном коммите без истории под тегом dl-<версия>, в main не попадает."""
+    def git(*a, **kw):
+        return subprocess.run(["git", *a], cwd=HERE, check=True, capture_output=True, text=True,
+                              encoding="utf-8", **kw).stdout.strip()
+    tag = f"dl-{ver}"
+    blob = git("hash-object", "-w", "--no-filters", str(exe))
+    tree = git("mktree", input=f"100644 blob {blob}\t{updater.ASSET}\n")
+    c = git("commit-tree", tree, "-m",
+            f"SvoyRington.exe {ver}\n\nCo-Authored-By: Claude Opus 5.6 <noreply@anthropic.com>")
+    run("git", "push", "origin", f"{c}:refs/tags/{tag}")
+    return [f"https://raw.githubusercontent.com/{updater.REPO}/{tag}/{updater.ASSET}"]
+
+
 def publish(channel, notes, build=True):
     ver = core.VERSION
     tag = f"v{ver}"
@@ -63,7 +79,7 @@ def publish(channel, notes, build=True):
     m = {
         "version": ver,
         "url": f"https://github.com/{updater.REPO}/releases/download/{tag}/SvoyRington.exe",
-        "mirrors": [],
+        "mirrors": push_mirror(ver, exe),
         "size": len(data),
         "sha256": hashlib.sha256(data).hexdigest(),
         "notes": notes,
@@ -99,7 +115,7 @@ def promote():
 
 def commit(msg):
     run("git", "add", "update")
-    run("git", "commit", "-m", msg + "\n\nCo-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>")
+    run("git", "commit", "-m", msg + "\n\nCo-Authored-By: Claude Opus 5.6 <noreply@anthropic.com>")
     run("git", "push")
 
 
