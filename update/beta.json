@@ -1,10 +1,12 @@
 {
-  "version": "1.3.3",
-  "url": "https://github.com/tkapman-del/perezvon/releases/download/v1.3.3/SvoyRington.exe",
-  "mirrors": [],
-  "size": 29772375,
-  "sha256": "82da1e11872ad300fea3fe23c9e7842f8795d9d3505f8f504082e739b7b65b6a",
-  "notes": "Мелодию Манго больше не нужно выключать вручную: пока играет твоя, программа сама приглушает Манго, а когда берёшь трубку, сразу возвращает звук. Если программа закрыта, Манго звонит как обычно.\nНажал в окошке звонка Манго «глазик», «Принять» или «Отклонить» — наша мелодия замолкает сразу.\nЕсли раньше убавлял в Манго громкость звонка до нуля, верни её: Настройки → Звук.",
-  "page": "https://github.com/tkapman-del/perezvon/releases/tag/v1.3.3",
-  "published": "2026-12-21T14:17:36+00:00"
+  "version": "1.3.4",
+  "url": "https://github.com/tkapman-del/perezvon/releases/download/v1.3.4/SvoyRington.exe",
+  "mirrors": [
+    "https://raw.githubusercontent.com/tkapman-del/perezvon/dl-1.3.4/SvoyRington.exe"
+  ],
+  "size": 29896740,
+  "sha256": "df71bdd4553b36ae618372b4ee473bbec04b9d3113c5ab198e795f564fe3568f",
+  "notes": "Исправлена ошибка «Не удалось скачать обновление… CERTIFICATE_VERIFY_FAILED», которая появлялась на некоторых компьютерах.\nНажал в окошке звонка Манго «глазик», «Принять» или «Отклонить» — наша мелодия замолкает сразу.\nМелодию Манго не нужно выключать вручную: пока играет твоя, программа сама приглушает Манго, а когда берёшь трубку, сразу возвращает звук.",
+  "page": "https://github.com/tkapman-del/perezvon/releases/tag/v1.3.4",
+  "published": "2026-12-22T06:09:00+00:00"
 }
