@@ -49,11 +49,10 @@ def push_mirror(ver, exe):
     версии до 1.3.4 скачают файл оттуда, если github.com у них не проходит проверку.
     Файл лежит в отдельном коммите без истории под тегом dl-<версия>, в main не попадает."""
     def git(*a, **kw):
-        return subprocess.run(["git", *a], cwd=HERE, check=True, capture_output=True, text=True,
-                              encoding="utf-8", **kw).stdout.strip()
+        return subprocess.run(["git", *a], cwd=HERE, check=True, capture_output=True, **kw).stdout.decode().strip()
     tag = f"dl-{ver}"
     blob = git("hash-object", "-w", "--no-filters", str(exe))
-    tree = git("mktree", input=f"100644 blob {blob}\t{updater.ASSET}\n")
+    tree = git("mktree", input=f"100644 blob {blob}\t{updater.ASSET}\n".encode())   # байты: иначе Windows добавит \r к имени
     c = git("commit-tree", tree, "-m",
             f"SvoyRington.exe {ver}\n\nCo-Authored-By: Claude Opus 5.6 <noreply@anthropic.com>")
     run("git", "push", "origin", f"{c}:refs/tags/{tag}")
